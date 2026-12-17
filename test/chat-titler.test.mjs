@@ -60,12 +60,10 @@ test('Claude Code: note on a new chat, title on the next message, once', () => {
   assert.equal(hook('claude', prompt), '');
 });
 
-test('Codex and Antigravity notes use each agent\'s own shape', () => {
+test('the Antigravity note uses its own shape', () => {
   const { hook, run } = sandbox();
-  const codex = JSON.parse(hook('codex', { hook_event_name: 'SessionStart', source: 'startup' }));
-  assert.match(codex.hookSpecificOutput.additionalContext, /automatic one from the app.*unset/);
   const antigravity = JSON.parse(hook('antigravity', { conversationId: 'x', hookEventName: 'SessionStart' }));
-  assert.match(antigravity.injectSteps[0].systemMessage.systemMessage, /chat-titler/);
+  assert.match(antigravity.injectSteps[0].systemMessage.systemMessage, /automatic one from the app.*unset/);
   assert.match(run(script, ['set', '💻 PC-Bot']).stdout, /^MANUAL/);
 });
 
@@ -247,7 +245,8 @@ test('installer keeps other settings, is repeatable, and uninstalls cleanly', ()
   assert.deepEqual(read('.claude/settings.json'), once);
   assert.equal(once.model, 'opus');
   assert.equal(once.hooks.SessionStart.length, 2);
-  assert.ok(read('.codex/hooks.json').hooks.SessionStart);
+  assert.match(fs.readFileSync(file('.codex/AGENTS.md'), 'utf8'), /set_thread_title[^]*SKILL\.md/);
+  assert.ok(!fs.existsSync(file('.codex/hooks.json')));
   assert.ok(read('.gemini/config/hooks.json')['chat-titler']);
   for (const dir of ['.claude/skills', '.agents/skills', '.gemini/config/skills'])
     assert.ok(fs.existsSync(file(dir, 'chat-titler/scripts/chat-titler.mjs')));
@@ -256,6 +255,42 @@ test('installer keeps other settings, is repeatable, and uninstalls cleanly', ()
   assert.deepEqual(read('.claude/settings.json'), mine);
   assert.deepEqual(read('.gemini/config/hooks.json'), { other: { enabled: false } });
   assert.ok(!fs.existsSync(file('.claude/skills/chat-titler')));
+  assert.ok(!fs.existsSync(file('.codex/AGENTS.md')));
+});
+
+test('installer adds its note to the Codex instructions without touching the rest', () => {
+  for (const [name, mine] of [['AGENTS.md', '# Mine\n\nBe brief.\n'], ['AGENTS.md', '# Mine\r\nBe brief.\r\n'], ['AGENTS.override.md', 'Only this.\n']]) {
+    const { home, run } = sandbox();
+    const codex = (file) => path.join(home, '.codex', file);
+    const read = (file) => fs.readFileSync(codex(file), 'utf8');
+    const install = (...args) => assert.equal(run(path.join(root, 'install.mjs'), ['codex', '--lang', 'en', ...args]).status, 0);
+    fs.mkdirSync(codex(''), { recursive: true });
+    fs.writeFileSync(codex(name), mine);
+    const other = { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo hi' }] }] } };
+    const old = { type: 'command', command: 'node "x/chat-titler.mjs" hook codex' };
+    fs.writeFileSync(codex('hooks.json'), JSON.stringify({ hooks: { ...other.hooks, SessionStart: [{ hooks: [old] }] } }));
+
+    install();
+    assert.deepEqual(JSON.parse(read('hooks.json')), other); // the old hook is gone
+    const once = read(name);
+    assert.ok(once.startsWith(mine) && once.includes('chat-titler:start'));
+    assert.equal(/[^\r]\n/.test(once), !mine.includes('\r')); // keeps the file's line endings
+    fs.writeFileSync(codex(name), once + 'Added later.\n');
+    install();
+    assert.equal(read(name), once + 'Added later.\n');
+    fs.writeFileSync(codex(name), once);
+    install('--uninstall');
+    assert.equal(read(name), mine);
+  }
+});
+
+test('titles still work where nothing can be saved', () => {
+  const { home, run } = sandbox();
+  fs.writeFileSync(path.join(home, 'file'), '');
+  const extra = { CHAT_TITLER_HOME: path.join(home, 'file', 'x') };
+  assert.match(run(script, ['set', '💻 PC-Bot'], { extra: { ...extra, CODEX_THREAD_ID: 'c' } }).stdout, /^TOOL/);
+  assert.match(run(script, ['set', '💻 PC-Bot'], { extra: { ...extra, CLAUDE_CODE_SESSION_ID: 'c' } }).stdout, /^MANUAL/);
+  assert.match(run(script, ['lang', 'en'], { extra }).stdout, /^FAILED/);
 });
 
 test('installer leaves a broken settings file alone', () => {

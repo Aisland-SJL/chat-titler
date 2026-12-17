@@ -65,7 +65,16 @@ export function checkTitle(input) {
 const chatsDir = () => path.join(dataDir(), 'chats');
 const chatFile = (key) => path.join(chatsDir(), `${key.replace(/[^\w-]/g, '_')}.json`);
 const loadChat = (key) => readJson(chatFile(key)) || {};
-const saveChat = (key, chat) => writeJson(chatFile(key), chat);
+
+/** Returns false if it can't write, as in a sandbox. Titles still work, without the memory. */
+function saveChat(key, chat) {
+  try {
+    writeJson(chatFile(key), chat);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Records that chat-titler changed the title from `before` to `title`. */
 const renamed = (chat, title, before) => ({ ...chat, current: title, ours: title, previous: before || chat.previous, pending: undefined });
@@ -86,7 +95,9 @@ function findTaken(title, ownKey) {
   for (const name of fs.readdirSync(chatsDir())) {
     const file = path.join(chatsDir(), name);
     if (Date.now() - fs.statSync(file).mtimeMs > KEEP_DAYS * 86400e3) {
-      fs.rmSync(file, { force: true });
+      try {
+        fs.rmSync(file, { force: true });
+      } catch {} // a sandbox may forbid it
       continue;
     }
     if (name === own) continue;
@@ -208,7 +219,8 @@ export async function applyTitle(title, options = {}, env = process.env) {
   if (agent === 'claude') {
     // Claude Code lets only a hook set the title, so leave it for the next one.
     if (!requested && isUsers(chat, chat.current)) return KEPT(chat.current);
-    saveChat(key, { ...chat, pending: { title, requested: Boolean(requested), before: chat.current ?? null } });
+    const pending = { title, requested: Boolean(requested), before: chat.current ?? null };
+    if (!saveChat(key, { ...chat, pending })) return `MANUAL  ${title}`;
     return `QUEUED  ${title}  (appears with the user's next message, unless they name the chat first)\n${receipt(title, 'queued')}`;
   }
 
@@ -245,6 +257,7 @@ export function setLanguage(value) {
 
 // ---------- hooks ----------
 
+/** For Claude Code and Antigravity. Codex gets a note in its AGENTS.md from the installer. */
 function newChatNote(agent) {
   const language = getLanguage();
   const saved = {
@@ -298,24 +311,21 @@ export function runHook(agent, input, env = process.env) {
     return { injectSteps: [{ systemMessage: { systemMessage: newChatNote(agent) } }] };
   }
 
+  if (agent !== 'claude' || env.CLAUDE_CODE_ENTRYPOINT === 'sdk-cli') return null; // claude -p: nobody to ask
+
+  // The desktop app tells the model who set a title, which is more reliable than
+  // `session_title`, so there the hook doesn't look at it.
+  const desktop = env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop';
   const hookEventName = input.hook_event_name;
-  const isNew = hookEventName === 'SessionStart' && ['startup', 'clear'].includes(input.source);
 
-  if (agent === 'claude') {
-    if (env.CLAUDE_CODE_ENTRYPOINT === 'sdk-cli') return null; // claude -p: nobody to ask
-    // The desktop app tells the model who set a title, which is more reliable than
-    // `session_title`, so there the hook only announces new chats.
-    const desktop = env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop';
-    if (!isNew) {
-      if (hookEventName !== 'UserPromptSubmit') return null;
-      const result = { ...(!desktop && input.session_id && claudePrompt(input)) };
-      if (mayWantTitle(input.prompt ?? '')) result.additionalContext = TITLE_HINT;
-      return Object.keys(result).length ? { hookSpecificOutput: { hookEventName, ...result } } : null;
-    }
-    if (input.session_title && !desktop) return null; // the user already named it
+  if (hookEventName === 'UserPromptSubmit') {
+    const result = { ...(!desktop && input.session_id && claudePrompt(input)) };
+    if (mayWantTitle(input.prompt ?? '')) result.additionalContext = TITLE_HINT;
+    return Object.keys(result).length ? { hookSpecificOutput: { hookEventName, ...result } } : null;
   }
-
-  return isNew ? { hookSpecificOutput: { hookEventName, additionalContext: newChatNote(agent) } } : null;
+  const isNew = hookEventName === 'SessionStart' && ['startup', 'clear'].includes(input.source);
+  if (!isNew || (input.session_title && !desktop)) return null; // old, or already named by the user
+  return { hookSpecificOutput: { hookEventName, additionalContext: newChatNote(agent) } };
 }
 
 // ---------- command line ----------
@@ -328,7 +338,7 @@ const USAGE = `Usage:
   chat-titler.mjs undo [--from "<current title>"]   go back to the title before
   chat-titler.mjs check "<emoji> <phrase>"          only check the format
   chat-titler.mjs lang [en|zh|auto|ask|unset]       show or save the title language
-  chat-titler.mjs hook <claude|codex|antigravity>   used by the agent's hooks`;
+  chat-titler.mjs hook <claude|antigravity>         used by the agent's hooks`;
 
 function parseTitleArgs(args) {
   const options = {};
@@ -380,9 +390,14 @@ async function main([command, ...args]) {
     return 0;
   }
   if (command === 'lang') {
-    if (args[0] && !setLanguage(args[0])) {
-      console.log('INVALID  use a language code such as en or zh, or auto, ask or unset');
-      return 2;
+    try {
+      if (args[0] && !setLanguage(args[0])) {
+        console.log('INVALID  use a language code such as en or zh, or auto, ask or unset');
+        return 2;
+      }
+    } catch (err) {
+      console.log(`FAILED  could not save the language (${err.message})`);
+      return 1;
     }
     console.log(getLanguage());
     return 0;

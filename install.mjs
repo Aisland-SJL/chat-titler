@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Installs the chat-titler skill and its new-chat hook.
+// Installs the chat-titler skill and tells each agent to use it in new chats.
 //   node install.mjs                  every agent found on this computer
 //   node install.mjs claude codex     only these agents
 //   node install.mjs --lang zh        also save the title language: en, zh, auto or ask
-//   node install.mjs --uninstall      remove the skill and hook again
+//   node install.mjs --uninstall      undo all of this
 //   node install.mjs --dry-run        show what would change
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,69 +39,117 @@ function addGroup(config, event, group) {
   (config.hooks[event] ??= []).push(group);
 }
 
+/** Edits a JSON settings file. Returns the new text, or the old one if nothing changes. */
+function editJson(text, change) {
+  const config = text.trim() ? JSON.parse(text.replace(/^\uFEFF/, '')) : {};
+  const before = JSON.stringify(config);
+  change(config);
+  return JSON.stringify(config) === before ? text : JSON.stringify(config, null, 2) + '\n';
+}
+
+// Codex skips every hook until the user trusts it by hand, so a hook would leave most
+// people with a skill that seems broken. Its global instructions file is read in every
+// session without that step, so a short marked note goes there instead.
+const NOTE = /(\r?\n)?<!-- chat-titler:start -->[^]*?<!-- chat-titler:end -->\r?\n?/;
+
+function codexNote(skill) {
+  return [
+    '<!-- chat-titler:start -->',
+    '## Chat titles',
+    '',
+    `When the user's first message arrives in a new chat and you have a \`set_thread_title\` tool (it may need loading first), name the chat as described under "New chat" in ${path.join(skill, 'SKILL.md')}. Codex adds its own title to new chats; replace it. Skip this for later messages, resumed chats, subagents and runs where no user can answer.`,
+    '<!-- chat-titler:end -->',
+  ].join('\n');
+}
+
+function editNote(text, note) {
+  if (!note) return text.replace(NOTE, '');
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const block = note.replaceAll('\n', eol) + eol;
+  if (NOTE.test(text)) return text.replace(NOTE, (_, gap = '') => gap + block);
+  const gap = !text ? '' : text.endsWith('\n') ? eol : eol + eol;
+  return text + gap + block;
+}
+
+// Each agent lists the files to edit: [path, (text, installing) => new text].
 const agents = {
   claude: {
     label: 'Claude Code',
     found: claudeHome,
     skill: path.join(claudeHome, 'skills', NAME),
-    config: path.join(claudeHome, 'settings.json'),
-    add(config) {
+    edits() {
       const hook = { type: 'command', command: 'node', args: [scriptIn(this.skill), 'hook', 'claude'], timeout: 10 };
-      addGroup(config, 'SessionStart', { matcher: 'startup|clear|resume', hooks: [hook] });
-      addGroup(config, 'UserPromptSubmit', { hooks: [hook] });
+      const change = (installing) => (config) => {
+        removeGroups(config);
+        if (!installing) return;
+        addGroup(config, 'SessionStart', { matcher: 'startup|clear|resume', hooks: [hook] });
+        addGroup(config, 'UserPromptSubmit', { hooks: [hook] });
+      };
+      return [[path.join(claudeHome, 'settings.json'), (text, installing) => editJson(text, change(installing))]];
     },
-    remove: removeGroups,
     next: 'Start a new chat to try it.',
   },
   codex: {
     label: 'Codex',
     found: codexHome,
     skill: path.join(home, '.agents', 'skills', NAME),
-    config: path.join(codexHome, 'hooks.json'),
-    add(config) {
-      const hook = { type: 'command', command: `node "${scriptIn(this.skill)}" hook codex`, timeout: 10 };
-      addGroup(config, 'SessionStart', { matcher: 'startup|clear', hooks: [hook] });
+    edits() {
+      // Codex reads only the first of these two that isn't empty.
+      const override = path.join(codexHome, 'AGENTS.override.md');
+      const normal = path.join(codexHome, 'AGENTS.md');
+      const active = readText(override).replace(NOTE, '').trim() ? override : normal;
+      const note = (file) => [file, (text, installing) => editNote(text, installing && file === active && codexNote(this.skill))];
+      // Earlier versions used a hook; take it out again.
+      return [note(override), note(normal), [path.join(codexHome, 'hooks.json'), (text) => editJson(text, removeGroups)]];
     },
-    remove: removeGroups,
-    next: 'Open /hooks in Codex and trust the new hook, then start a new chat.',
+    next: 'Start a new chat to try it.',
   },
   antigravity: {
     label: 'Antigravity',
     found: geminiHome,
     skill: path.join(geminiHome, 'config', 'skills', NAME),
-    config: path.join(geminiHome, 'config', 'hooks.json'),
-    add(config) {
+    edits() {
       const command = `node "${scriptIn(this.skill)}" hook antigravity`;
-      config[NAME] = { SessionStart: [{ hooks: [{ type: 'command', command, timeout: 10 }] }] };
+      const change = (installing) => (config) => {
+        delete config[NAME];
+        if (installing) config[NAME] = { SessionStart: [{ hooks: [{ type: 'command', command, timeout: 10 }] }] };
+      };
+      return [[path.join(geminiHome, 'config', 'hooks.json'), (text, installing) => editJson(text, change(installing))]];
     },
-    remove: (config) => delete config[NAME],
     next: 'Restart Antigravity, then start a new chat.',
   },
 };
 
-function readConfig(file) {
-  if (!fs.existsSync(file)) return {};
-  const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
-  return text.trim() ? JSON.parse(text) : {};
+function readText(file) {
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
 function apply(agent, { uninstall, dryRun }) {
-  const existed = fs.existsSync(agent.config);
-  const config = readConfig(agent.config); // throws on broken JSON, before anything is touched
-  const before = JSON.stringify(config);
-  agent.remove(config);
-  if (!uninstall) agent.add(config);
-  const changed = JSON.stringify(config) !== before;
+  // Work out every edit first: broken JSON stops here, before anything is touched.
+  const changes = agent
+    .edits()
+    .map(([file, edit]) => {
+      const before = readText(file);
+      try {
+        return { file, before, after: edit(before, !uninstall) };
+      } catch (err) {
+        throw new Error(`${file}: ${err.message}`);
+      }
+    })
+    .filter(({ before, after }) => after !== before);
 
-  console.log(`${agent.label}\n  skill: ${agent.skill}\n  hook:  ${agent.config}${changed ? '' : ' (no change)'}`);
+  console.log(`${agent.label}\n  skill: ${agent.skill}`);
+  for (const { file } of changes) console.log(`  edit:  ${file}`);
+  if (!changes.length) console.log('  edit:  no settings to change');
   if (dryRun) return;
 
   fs.rmSync(agent.skill, { recursive: true, force: true });
   if (!uninstall) fs.cpSync(source, agent.skill, { recursive: true });
-  if (changed) {
-    fs.mkdirSync(path.dirname(agent.config), { recursive: true });
-    if (existed) fs.copyFileSync(agent.config, `${agent.config}.${NAME}.bak`);
-    fs.writeFileSync(agent.config, JSON.stringify(config, null, 2) + '\n');
+  for (const { file, before, after } of changes) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    if (before) fs.writeFileSync(`${file}.${NAME}.bak`, before);
+    if (after) fs.writeFileSync(file, after);
+    else fs.rmSync(file); // only our note was in it
   }
   if (!uninstall) console.log(`  next:  ${agent.next}`);
 }
@@ -154,7 +202,7 @@ for (const name of chosen) {
     apply(agents[name], options);
   } catch (err) {
     process.exitCode = 1;
-    console.error(`${agents[name].label}: skipped, could not update ${agents[name].config} (${err.message})`);
+    console.error(`${agents[name].label}: skipped, could not update ${err.message}`);
   }
 }
 

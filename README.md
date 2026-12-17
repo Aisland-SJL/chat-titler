@@ -12,7 +12,7 @@
 
 ## How it works
 
-1. You open a new chat, and a hook tells the agent that it has no title yet.
+1. You open a new chat, and the agent is told that it has no title yet.
 2. If your first message makes the topic clear, the agent names the chat and gets on with the task. If not, it asks what the chat is mainly for.
 3. Its reply ends with a small receipt, so you can see the new title at once:
 
@@ -46,7 +46,7 @@ If another chat already has the title, the agent picks a more specific one. Next
 | Claude desktop app | Yes, right away | The app says who set the title | Tested in the app's Code tab on Windows |
 | Claude's ordinary chats (the Chat tab, claude.ai) | No. The installer only adds it to Claude Code, and Anthropic documents no way for a skill to rename these chats | Not applicable | Doesn't trigger |
 | Claude Code in a terminal | Yes, when you send your next message | The hook sees titles you set, and checks again just before renaming | Tested on 2.1.347 for Windows |
-| Codex | Yes, right away | It can't tell at the first naming. After that, any title that it didn't set counts as yours | Not yet in the real app |
+| Codex | Yes, right away, where Codex offers its `set_thread_title` tool. Otherwise nothing happens until you ask | It can't tell at the first naming. After that, any title that it didn't set counts as yours | Not yet in the real app |
 | Antigravity | Yes, through its local service, which is not a documented interface | Same as Codex | Not yet in the real app |
 | Other agents that read `SKILL.md` | No, ask for it. Without a rename tool, you get a title to paste | Depends on the agent | No |
 
@@ -60,10 +60,9 @@ cd chat-titler
 node install.mjs
 ```
 
-The installer asks for your title language, copies the skill and adds the hook for each agent it finds. To pick agents yourself, run `node install.mjs claude codex antigravity` with the ones you want. Add `--dry-run` to see the changes first. Your other settings are kept, and each settings file is backed up before it changes.
+The installer asks for your title language, copies the skill and sets up each agent it finds: a hook in Claude Code and Antigravity, and a short marked note in your global `AGENTS.md` in Codex. To pick agents yourself, run `node install.mjs claude codex antigravity` with the ones you want. Add `--dry-run` to see the changes first. The rest of those files stays as it is, and each one is backed up before it changes.
 
-- **Codex:** open `/hooks` and trust the new hook.
-- **Antigravity:** restart the app.
+Then start a new chat. In Antigravity, restart the app first.
 
 To update, run `git pull` and `node install.mjs` again. To remove everything, run `node install.mjs --uninstall` and delete the `.chat-titler` folder in your home folder.
 

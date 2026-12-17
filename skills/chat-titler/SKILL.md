@@ -43,7 +43,7 @@ If nobody is there to answer (a scheduled run, a script, a subagent), don't ask 
 
 ## Title language
 
-The chat-titler note gives the saved choice, including `unset`. Only if there is no note, run `node SCRIPT lang`.
+The chat-titler note gives the saved choice, including `unset`. If there is no note or it doesn't say, run `node SCRIPT lang`.
 
 - **A language code:** use it, even if the chat is in another language.
 - **`auto`:** use the language the user writes in.
@@ -84,7 +84,7 @@ Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one appl
 | `TAKEN` | Pick a more specific title, as described above, and run it again. Mention the other chat just above the receipt. |
 | `INVALID` | Fix what it lists and run it again. |
 | `KEPT` | The chat has a title that counts as the user's. Leave it, and don't mention naming. |
-| `NOTHING` | Say there is no earlier title to go back to. |
+| `NOTHING` | If you know the earlier title from this conversation, set it with `--exact`. Otherwise say there is none to go back to. |
 | `MANUAL` | Say you can't rename the chat from here, and give the title on its own line, ready to paste into `/rename` or the title field. |
 
 If the script can't run, use the agent's own rename tool. If there is none, do what `MANUAL` says.

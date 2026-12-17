@@ -12,7 +12,7 @@
 
 ## 它怎么工作
 
-1. 你新开一个对话，钩子（hook）会告诉 Agent：这个对话还没有标题。
+1. 你新开一个对话，Agent 会收到提示：这个对话还没有标题。
 2. 第一句话已经说清主题，Agent 就直接起名并开始干活；没说清，它会先问你这个对话主要想解决什么。
 3. 回复的最后会附上一张小回执，新标题一眼就能看到：
 
@@ -46,7 +46,7 @@
 | Claude 桌面应用 | 可以，立即生效 | 应用会注明标题是谁起的 | 已在 Windows 版的 Code 模式里实测 |
 | Claude 的普通对话（Chat 模式、claude.ai） | 不行。安装程序只把它装进 Claude Code，官方文档里也没有让 skill 给这类对话改名的办法 | 不适用 | 实测不触发 |
 | 终端里的 Claude Code | 可以，在你发下一条消息时生效 | 钩子能看到你起的标题，改名前会再核对一次 | 已在 Windows 版 2.1.347 实测 |
-| Codex | 可以，立即生效 | 第一次起名时分不清。之后凡不是它自己起的标题，都当作你起的 | 还没在真实应用里测 |
+| Codex | 可以，立即生效，前提是 Codex 提供了 `set_thread_title` 改名工具。没有的话，你不开口它就不出现 | 第一次起名时分不清。之后凡不是它自己起的标题，都当作你起的 | 还没在真实应用里测 |
 | Antigravity | 可以，通过它的本地服务，但这不是官方文档公开的接口 | 同 Codex | 还没在真实应用里测 |
 | 其他能读 `SKILL.md` 的 Agent | 不会，需要你开口。没有改名工具时，给你标题自己粘贴 | 取决于那个 Agent | 没测 |
 
@@ -60,10 +60,9 @@ cd chat-titler
 node install.mjs
 ```
 
-安装程序会先问你标题用什么语言，再找到电脑上已有的 Agent，给每个复制 skill 并加上钩子。想自己指定，就运行 `node install.mjs claude codex antigravity`，只写你要的。加上 `--dry-run` 可以先看会改什么。你原有的设置会保留，每个设置文件改动前都会备份。
+安装程序会先问你标题用什么语言，再找到电脑上已有的 Agent，给每个复制 skill 并设置好：Claude Code 和 Antigravity 用钩子（hook），Codex 则在你的全局 `AGENTS.md` 里加一小段带标记的说明。想自己指定，就运行 `node install.mjs claude codex antigravity`，只写你要的。加上 `--dry-run` 可以先看会改什么。这些文件里的其他内容都不会动，每个文件改动前也会备份。
 
-- **Codex：** 打开 `/hooks`，信任新加的钩子。
-- **Antigravity：** 重启应用。
+然后新开一个对话就行。Antigravity 要先重启应用。
 
 更新时，先 `git pull`，再运行一次 `node install.mjs`。要完全删除，运行 `node install.mjs --uninstall`，再删掉用户文件夹里的 `.chat-titler`。
 
