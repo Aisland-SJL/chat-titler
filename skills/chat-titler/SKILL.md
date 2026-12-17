@@ -16,6 +16,8 @@ Name the chat after what it is really about, so the user can find it in a crowde
 1. **Never replace a title the user wrote, unless they ask you to.** Some people rename a chat seconds after sending the first message, while you are still working. Their title wins, even if it breaks every rule below. The one exception is the first naming in apps that don't show who wrote a title (see "New chat").
 2. **Name the chat once, then stay out of the way.** After that, don't bring up the title again, even if the topic changes. Come back only when the user asks.
 
+Do the naming silently. About the title, the user should see only the receipt and the few lines this skill tells you to write, never the steps or your thinking about them, not even in a short aside. This doesn't limit what you write about their task.
+
 ## New chat
 
 1. **Check that the user hasn't named it.** If they have, stop here: no title and no questions.
@@ -24,10 +26,14 @@ Name the chat after what it is really about, so the user can find it in a crowde
    - Elsewhere the script checks for you.
 2. **Find the topic** in the user's first message.
    - **Clear:** you can say what the chat is for in a few words. Don't ask about it.
-   - **Unclear:** a greeting, a bare "continue", a file or link with no goal, or several unrelated things. Ask one short question in the user's language, such as "What is the main thing you want this chat to solve?" / "你希望这个对话主要解决什么问题？", and name the chat once they answer.
+   - **Unclear:** a greeting, a bare "continue", a file or link with no goal, or several unrelated things. Ask in the user's language, in the form below. When they answer, repeat step 1, because they may have named the chat meanwhile, and then name it. If the answer is still vague, don't ask again: use the best label you can.
+
+     > 🏷️ **Chat Titler** · What is the main thing you want this chat to solve? Tell me and I'll label it.
+
+     > 🏷️ **Chat Titler** · 这个对话主要想解决什么问题？告诉我，我给它贴个标签。
 3. **Write the title and apply it**, as described below.
 
-Never hold up the user's task for a title. When the topic is clear, name the chat first because it is quick, then do the task in the same turn.
+Never hold up the user's task for a title. If the topic is unclear but there is something to do, do it first and ask at the end. When the topic is clear, name the chat first because it is quick, then do the task in the same turn.
 
 If nobody is there to answer (a scheduled run, a script, a subagent), don't ask anything and don't name the chat.
 
@@ -37,7 +43,7 @@ If nobody is there to answer (a scheduled run, a script, a subagent), don't ask 
 | :- | :- |
 | A new title ("rename this chat", "跑题了，重新起个名") | Read the whole conversation, title what the user is working on now (if they say it drifted, the newer topic), and add `--requested`. Don't ask about the topic unless two are equally likely. |
 | A title they give you ("call it PC-Bot") | Use their words exactly, even a full sentence, with a fitting emoji in front if they gave none, and add `--exact`. The style rules below don't apply. |
-| The old title back ("换回原来的名字") | Run `node SCRIPT undo`. |
+| The old title back ("换回原来的名字") | Run `node SCRIPT undo --chat-lang zh`, then follow "Apply the title". |
 
 ## Title language
 
@@ -48,7 +54,7 @@ The chat-titler note gives the saved choice, including `unset`. Only if there is
 - **`unset`:** ask once, with the two finished titles as the choices, such as `💼 Job Hunting` or `💼 求职面试`. Save the answer with `node SCRIPT lang en` or `node SCRIPT lang zh`.
 - **`ask`:** offer the two titles every time, and don't save the answer.
 
-Use the agent's question tool if it has one. If the topic is unclear too, ask both in one message. If only the language is missing, do the user's task and put this question at the end of the reply.
+Use the agent's question tool for this if it has one. If the topic is unclear too, ask both in one plain message instead. If only the language is missing, do the user's task and put this question at the end of the reply.
 
 When the user says which language they want from now on, save it the same way.
 
@@ -73,14 +79,13 @@ Format: one emoji, one normal space, then a short phrase.
 
 ## Apply the title
 
-Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one applies. If you can see the chat's title now, add `--from "<that title>"` so it can be restored later. Leave `--from` out if that title contains quotes, backticks or `$`.
+Run `node SCRIPT set "💻 PC-Bot" --chat-lang en`, plus `--requested` or `--exact` if one applies. `--chat-lang` is the language the user writes in, whatever language the title is in. If you can see the chat's title now, add `--from "<that title>"` so it can be restored later. Leave `--from` out if that title contains quotes, backticks or `$`.
 
 | It prints | Do this |
 | :- | :- |
-| `TOOL` | Call the rename tool it names straight away. The tool may need loading first. |
-| `RENAMED` | Nothing more. |
-| `QUEUED` | Say the title appears with the user's next message. |
-| `TAKEN` | Pick a more specific title, as described above, and run it again. |
+| `TOOL` | Call the rename tool it names straight away. The tool may need loading first. When it has worked, show the receipt. If it fails, do what `MANUAL` says. |
+| `RENAMED` or `QUEUED` | Show the receipt. |
+| `TAKEN` | Pick a more specific title, as described above, and run it again. Mention the other chat just above the receipt. |
 | `INVALID` | Fix what it lists and run it again. |
 | `KEPT` | The chat has a title that counts as the user's. Leave it, and don't mention naming. |
 | `NOTHING` | Say there is no earlier title to go back to. |
@@ -88,4 +93,19 @@ Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one appl
 
 If the script can't run, use the agent's own rename tool. If there is none, do what `MANUAL` says.
 
-After a successful rename (the tool worked, or the script printed `RENAMED`), mention the new title in a few words and carry on. Don't say the chat was renamed in any other case. Write everything you tell the user in the language of the chat, whatever language the title is in.
+Write everything you tell the user in the language of the chat, whatever language the title is in.
+
+## Show the receipt
+
+The receipt is how the user sees that chat-titler did this. The script prints it under `RECEIPT`, with words that fit a new title, a changed one or a restored one:
+
+> 🏷️ **Chat Titler** · Label No. 7 is on ✨
+>
+> ### 💻 PC-Bot
+>
+> 💡 Not a fan? Say "rename this chat".
+
+- Copy it exactly as printed, without the word `RECEIPT` and not in a code block. If the chat is in neither English nor Chinese, translate the words and keep the layout.
+- Put it at the end of your final reply for this turn, after the answer to the user's task. If that reply ends with a question, put the receipt just above the question.
+- Show it once per rename, and don't announce the new title anywhere else.
+- Never show it if the rename failed. If you renamed the chat without the script, write it yourself in the same layout, with "New label is on ✨" or "新标签已贴好 ✨" in the first line.

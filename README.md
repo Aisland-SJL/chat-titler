@@ -14,7 +14,15 @@
 
 1. You open a new chat, and a hook tells the agent that it has no title yet.
 2. If your first message makes the topic clear, the agent names the chat and gets on with the task. If not, it asks what the chat is mainly for.
-3. Then it stays out of the way. It never brings up the title again unless you ask.
+3. At the end of its reply you get a small receipt:
+
+   > 🏷️ **Chat Titler** · Label No. 7 is on ✨
+   >
+   > ### 💻 PC-Bot
+   >
+   > 💡 Not a fan? Say "rename this chat".
+
+4. Then it stays out of the way. It never brings up the title again unless you ask.
 
 **Your own titles are safe.** If you name a chat yourself, even seconds after sending the first message, chat-titler leaves it alone. Codex and Antigravity can't show who wrote a title, so there the first naming replaces whatever is there. Later titles of yours are safe, and "bring back the old title" restores the first one.
 
@@ -32,7 +40,8 @@ If another chat already has the title, the agent picks a more specific one. Next
 
 | Agent | Names new chats | How it knows a title is yours | Tested |
 | :- | :- | :- | :- |
-| Claude desktop app | Yes, right away | The app says who set the title | Renaming tested in the app; the new-chat hook not yet |
+| Claude desktop app | Yes, right away | The app says who set the title | Tested in the app's Code tab on Windows |
+| Claude's ordinary chats (the Chat tab, claude.ai) | No. The installer only adds it to Claude Code, and Anthropic documents no way for a skill to rename these chats | Not applicable | Doesn't trigger |
 | Claude Code in a terminal | Yes, when you send your next message | The hook sees titles you set, and checks again just before renaming | Tested on 2.1.347 for Windows |
 | Codex | Yes, right away | It can't tell at the first naming. After that, any title that it didn't set counts as yours | Not yet in the real app |
 | Antigravity | Yes, through its local service, which is not a documented interface | Same as Codex | Not yet in the real app |
@@ -74,11 +83,11 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 
 ## Make it yours
 
-The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits are at the top of [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
+The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits and the words on the receipt are in [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
 
 ## Privacy
 
-Everything stays on your computer. The script stores only your language choice and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
+Everything stays on your computer. The script stores only your language choice, how many chats it has named and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
 
 ## License
 

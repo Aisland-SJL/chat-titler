@@ -14,7 +14,15 @@
 
 1. 你新开一个对话，钩子（hook）会告诉 Agent：这个对话还没有标题。
 2. 第一句话已经说清主题，Agent 就直接起名并开始干活；没说清，它会先问你这个对话主要想解决什么。
-3. 起完名就不再出现。除非你开口，它不会再提标题的事。
+3. 回复的最后会附上一张小回执：
+
+   > 🏷️ **Chat Titler** · 第 7 张标签已贴好 ✨
+   >
+   > ### 💻 PC-Bot
+   >
+   > 💡 不喜欢？说「换个名字」。
+
+4. 起完名就不再出现。除非你开口，它不会再提标题的事。
 
 **你自己起的名字不会被动。** 哪怕你刚发出第一句话就顺手改了名，chat-titler 也不会覆盖。例外是 Codex 和 Antigravity：它们不说明标题是谁起的，所以第一次起名会直接替换现有标题。之后你再改的名字就不会动了；想要第一次被换掉的那个，说「换回原来的名字」。
 
@@ -32,7 +40,8 @@
 
 | Agent | 给新对话起名 | 怎么认出是你起的名字 | 测试情况 |
 | :- | :- | :- | :- |
-| Claude 桌面应用 | 可以，立即生效 | 应用会注明标题是谁起的 | 改名已在应用里实测，新对话钩子还没测 |
+| Claude 桌面应用 | 可以，立即生效 | 应用会注明标题是谁起的 | 已在 Windows 版的 Code 模式里实测 |
+| Claude 的普通对话（Chat 模式、claude.ai） | 不行。安装程序只把它装进 Claude Code，官方文档里也没有让 skill 给这类对话改名的办法 | 不适用 | 实测不触发 |
 | 终端里的 Claude Code | 可以，在你发下一条消息时生效 | 钩子能看到你起的标题，改名前会再核对一次 | 已在 Windows 版 2.1.347 实测 |
 | Codex | 可以，立即生效 | 第一次起名时分不清。之后凡不是它自己起的标题，都当作你起的 | 还没在真实应用里测 |
 | Antigravity | 可以，通过它的本地服务，但这不是官方文档公开的接口 | 同 Codex | 还没在真实应用里测 |
@@ -74,11 +83,11 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 
 ## 改成你喜欢的风格
 
-标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的「Write the title」一节，是普通英文，直接改就行。长度上限在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 开头。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
+标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的「Write the title」一节，是普通英文，直接改就行。长度上限和回执上的文字在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 里。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
 
 ## 隐私
 
-所有内容都留在你的电脑上。脚本只在 `.chat-titler` 文件夹里保存你选的语言和近期对话的标题；除了你本机上的 Antigravity 服务，不连接任何地方。
+所有内容都留在你的电脑上。脚本只在 `.chat-titler` 文件夹里保存你选的语言、一共起过多少个名字，以及近期对话的标题；除了你本机上的 Antigravity 服务，不连接任何地方。
 
 ## 许可证
 
