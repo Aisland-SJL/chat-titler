@@ -14,13 +14,14 @@
 
 1. You open a new chat, and a hook tells the agent that it has no title yet.
 2. If your first message makes the topic clear, the agent names the chat and gets on with the task. If not, it asks what the chat is mainly for.
-3. At the end of its reply you get a small receipt:
+3. Its reply ends with a small receipt, so you can see the new title at once:
 
-   > 🏷️ **Chat Titler** · Label No. 7 is on ✨
-   >
-   > ### 💻 PC-Bot
-   >
-   > 💡 Not a fan? Say "rename this chat".
+   ```
+   💻 PC-Bot
+
+   - - - - - - - - - - - - - - - - -
+   Chat Titler               No. 007
+   ```
 
 4. Then it stays out of the way. It never brings up the title again unless you ask.
 
@@ -83,11 +84,11 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 
 ## Make it yours
 
-The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits and the words on the receipt are in [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
+The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits and the receipt are in [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
 
 ## Privacy
 
-Everything stays on your computer. The script stores only your language choice, how many chats it has named and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
+Everything stays on your computer. The script stores only your language choice, how many titles it has given and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
 
 ## License
 

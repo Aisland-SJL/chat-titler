@@ -14,13 +14,14 @@
 
 1. 你新开一个对话，钩子（hook）会告诉 Agent：这个对话还没有标题。
 2. 第一句话已经说清主题，Agent 就直接起名并开始干活；没说清，它会先问你这个对话主要想解决什么。
-3. 回复的最后会附上一张小回执：
+3. 回复的最后会附上一张小回执，新标题一眼就能看到：
 
-   > 🏷️ **Chat Titler** · 第 7 张标签已贴好 ✨
-   >
-   > ### 💻 PC-Bot
-   >
-   > 💡 不喜欢？说「换个名字」。
+   ```
+   💻 PC-Bot
+
+   - - - - - - - - - - - - - - - - -
+   Chat Titler               No. 007
+   ```
 
 4. 起完名就不再出现。除非你开口，它不会再提标题的事。
 
@@ -83,7 +84,7 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 
 ## 改成你喜欢的风格
 
-标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的「Write the title」一节，是普通英文，直接改就行。长度上限和回执上的文字在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 里。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
+标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的「Write the title」一节，是普通英文，直接改就行。长度上限和回执的样子在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 里。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
 
 ## 隐私
 

@@ -61,7 +61,6 @@ export function checkTitle(input) {
 //   ours      the last title chat-titler gave it; anything else was not written by us
 //   previous  the title before that, for undo
 //   pending   a title waiting for Claude Code's next hook
-//   number    which label this is, shown on the receipt
 
 const chatsDir = () => path.join(dataDir(), 'chats');
 const chatFile = (key) => path.join(chatsDir(), `${key.replace(/[^\w-]/g, '_')}.json`);
@@ -100,59 +99,29 @@ function findTaken(title, ownKey) {
 
 // ---------- the receipt ----------
 // Shown to the user after a title is applied, so they can see that chat-titler did it.
-// It comes from here, not from the model, so that it looks the same every time.
+// The title comes first and has the only emoji, so it is what the eye lands on. The
+// other lines are plain ASCII: those line up in any monospace font, while emoji and
+// Chinese characters may not, so there is no right-hand border.
 
-const RECEIPT = {
-  en: {
-    named: (n) => `Label No. ${n} is on ✨`,
-    renamed: () => 'Fresh label, just swapped ✨',
-    undone: () => 'The old label is back ↩️',
-    queued: () => 'Label ready. It goes on with your next message ⏳',
-    tips: [
-      'Not a fan? Say "rename this chat".',
-      'Have a name in mind? Say "call this chat …".',
-      'Changed your mind? Say "bring back the old title".',
-      'Chat went somewhere else? Say "rename this chat" for a title that fits.',
-      'Want titles in another language? Just say which one.',
-      'Rename it yourself any time. Your own titles are never touched.',
-    ],
-  },
-  zh: {
-    named: (n) => `第 ${n} 张标签已贴好 ✨`,
-    renamed: () => '标签已换新 ✨',
-    undone: () => '旧标签已贴回 ↩️',
-    queued: () => '标签已备好，你发下一条消息时贴上 ⏳',
-    tips: [
-      '不喜欢？说「换个名字」。',
-      '有想好的名字？说「这个对话就叫……」。',
-      '后悔了？说「换回原来的名字」。',
-      '聊到别处去了？说「重新起个名」，标题会跟上。',
-      '想换标题语言？直接说一声。',
-      '你随时可以自己改名，改过的不会被动。',
-    ],
-  },
-};
-const TIP_FOR = { renamed: 2, undone: 1 }; // a first title goes through all the tips in turn
+const RECEIPT_WIDTH = 33; // odd, so the dashed line ends on a dash
 
-function receipt(title, kind, number, { queued, chatLang } = {}) {
-  const text = /^zh/i.test(chatLang) ? RECEIPT.zh : RECEIPT.en;
-  const tip = text.tips[TIP_FOR[kind] ?? (number - 1) % text.tips.length];
-  return [
-    '',
-    'RECEIPT',
-    `> 🏷️ **Chat Titler** · ${text[queued ? 'queued' : kind](number)}`,
-    '>',
-    `> ### ${title}`,
-    '>',
-    `> 💡 ${tip}`,
-  ].join('\n');
-}
-
-function nextNumber() {
+function receipt(title) {
   const config = readJson(configFile()) || {};
   config.labels = (config.labels || 0) + 1;
   writeJson(configFile(), config);
-  return config.labels;
+
+  const brand = 'Chat Titler';
+  const number = `No. ${String(config.labels).padStart(3, '0')}`;
+  return [
+    '',
+    'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title:',
+    '```',
+    title,
+    '',
+    '- '.repeat(RECEIPT_WIDTH / 2) + '-',
+    brand + number.padStart(RECEIPT_WIDTH - brand.length),
+    '```',
+  ].join('\n');
 }
 
 // ---------- applying a title ----------
@@ -202,14 +171,11 @@ const KEPT = (title) => `KEPT  "${title}" didn't come from chat-titler, so it co
  * options.requested  the user asked for a new title, so theirs may be replaced
  * options.exact      the user dictated this title, so skip the duplicate check too
  * options.from       the chat's title now, for agents where only the model can see it
- * options.chatLang   the language the user writes in, for the receipt
  */
 export async function applyTitle(title, options = {}, env = process.env) {
   const requested = options.requested || options.exact;
   const { agent, key } = findChat(env);
   const chat = loadChat(key);
-  const kind = options.undone ? 'undone' : chat.ours ? 'renamed' : 'named';
-  const done = (queued) => receipt(title, kind, chat.number, { queued, chatLang: options.chatLang });
 
   if (!options.exact) {
     const taken = findTaken(title, key);
@@ -222,9 +188,8 @@ export async function applyTitle(title, options = {}, env = process.env) {
       const now = await service.title();
       if (!requested && changedSinceOurs(chat, now)) return KEPT(now);
       await service.rename(title);
-      chat.number ??= nextNumber();
       saveChat(key, renamed(chat, title, now));
-      return `RENAMED  ${title}\n${done()}`;
+      return `RENAMED  ${title}\n${receipt(title)}`;
     } catch (err) {
       return `MANUAL  ${title}  (Antigravity refused the rename: ${err.message})`;
     }
@@ -233,17 +198,15 @@ export async function applyTitle(title, options = {}, env = process.env) {
   if (agent === 'claude') {
     // Claude Code lets only a hook set the title, so leave it for the next one.
     if (!requested && isUsers(chat, chat.current)) return KEPT(chat.current);
-    chat.number ??= nextNumber();
     saveChat(key, { ...chat, pending: { title, requested: Boolean(requested), before: chat.current ?? null } });
-    return `QUEUED  ${title}  (appears with the user's next message, unless they name the chat first)\n${done(true)}`;
+    return `QUEUED  ${title}  (appears with the user's next message, unless they name the chat first)\n${receipt(title)}`;
   }
 
   if (agent === 'claude-desktop' || agent === 'codex') {
     if (agent === 'codex' && !requested && changedSinceOurs(chat, options.from)) return KEPT(options.from);
-    chat.number ??= nextNumber();
     saveChat(key, renamed(chat, title, options.from));
     const tool = agent === 'codex' ? 'set_thread_title without threadId' : 'set_session_title with session_id "self"';
-    return `TOOL  ${title}  (apply it now with ${tool})\n${done()}`;
+    return `TOOL  ${title}  (apply it now with ${tool})\n${receipt(title)}`;
   }
 
   return `MANUAL  ${title}`;
@@ -252,7 +215,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
 export async function undo(options = {}, env = process.env) {
   const { previous } = loadChat(findChat(env).key);
   if (!previous) return 'NOTHING  No earlier title is saved for this chat.';
-  return applyTitle(previous, { ...options, exact: true, undone: true }, env);
+  return applyTitle(previous, { ...options, exact: true }, env);
 }
 
 // ---------- language preference ----------
@@ -312,6 +275,13 @@ function claudePrompt(input) {
   return justNamed ? { additionalContext: `The user named this chat "${now}" themselves, so chat-titler has nothing to name or ask here.` } : null;
 }
 
+// Whether a message may be asking for a new chat title. It only adds a hint, so a wrong
+// guess is harmless, but long messages must mention the chat to keep those rare.
+const RENAME = /(改|换|換|起|取|命).{0,6}名|标题|標題|\b(re)?(name|title)\b|(对话|對話|会话|會話|聊天).{0,6}叫|\bcall (this|the|our)\b/i;
+const CHAT = /对话|對話|会话|會話|聊天|\b(chat|conversation|session|thread)\b/i;
+const mayWantTitle = (text) => RENAME.test(text) && (CHAT.test(text) || text.length <= 20);
+const TITLE_HINT = "If the user is asking to change this chat's title, the chat-titler skill covers it.";
+
 /** Returns what the hook should print, or null to stay silent. */
 export function runHook(agent, input, env = process.env) {
   if (agent === 'antigravity') {
@@ -326,10 +296,11 @@ export function runHook(agent, input, env = process.env) {
     // The desktop app tells the model who set a title, which is more reliable than
     // `session_title`, so there the hook only announces new chats.
     const desktop = env.CLAUDE_CODE_ENTRYPOINT === 'claude-desktop';
-    if (desktop && !isNew) return null;
     if (!isNew) {
-      const result = input.session_id && claudePrompt(input);
-      return result ? { hookSpecificOutput: { hookEventName, ...result } } : null;
+      if (hookEventName !== 'UserPromptSubmit') return null;
+      const result = { ...(!desktop && input.session_id && claudePrompt(input)) };
+      if (mayWantTitle(input.prompt ?? '')) result.additionalContext = TITLE_HINT;
+      return Object.keys(result).length ? { hookSpecificOutput: { hookEventName, ...result } } : null;
     }
     if (input.session_title && !desktop) return null; // the user already named it
   }
@@ -340,9 +311,8 @@ export function runHook(agent, input, env = process.env) {
 // ---------- command line ----------
 
 const USAGE = `Usage:
-  chat-titler.mjs set "<emoji> <phrase>" [--requested | --exact] [--from "<current title>"] [--chat-lang zh]
+  chat-titler.mjs set "<emoji> <phrase>" [--requested | --exact] [--from "<current title>"]
       check a title, apply it to this chat and print a receipt
-      --chat-lang  the language the user writes in, for the receipt (en or zh)
       --requested  the user asked for a new title
       --exact      the user gave this exact title
   chat-titler.mjs undo [--from "<current title>"]   go back to the title before
@@ -357,13 +327,20 @@ function parseTitleArgs(args) {
     if (args[i] === '--requested') options.requested = true;
     else if (args[i] === '--exact') options.exact = true;
     else if (args[i] === '--from') options.from = args[++i];
-    else if (args[i] === '--chat-lang') options.chatLang = args[++i];
+    else if (args[i].startsWith('--')) options.unknown = args[i];
     else words.push(args[i]);
   }
   return { text: words.join(' '), options };
 }
 
 async function main([command, ...args]) {
+  if (['set', 'check', 'undo'].includes(command)) {
+    const { unknown } = parseTitleArgs(args).options;
+    if (unknown) {
+      console.log(`INVALID  there is no option ${unknown}; leave it out`);
+      return 2;
+    }
+  }
   if (command === 'hook') {
     // A naming helper must never break a chat: on any error, print nothing.
     try {

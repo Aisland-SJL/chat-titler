@@ -136,24 +136,34 @@ test('duplicate titles are caught across chats, but dictated ones are used as gi
   assert.equal(second.set('💻 What should I cook tonight, really?', '--exact'), 'QUEUED');
 });
 
-test('the receipt counts chats, speaks the user\'s language and fits what happened', () => {
+test('the receipt puts the title first, lines up and counts', () => {
   const { run } = sandbox();
   const chat = (id, ...args) =>
     run(script, args, { extra: { CLAUDE_CODE_SESSION_ID: id, CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } }).stdout;
-  const receipt = (out) => out.split('\nRECEIPT\n')[1]?.trimEnd();
+  const receipt = (out) => out.match(/\nRECEIPT .*\n```\n([^]*)\n```\n$/)?.[1].split('\n');
 
-  assert.equal(
-    receipt(chat('a', 'set', '💻 PC-Bot', '--from', 'Fix PC')),
-    '> 🏷️ **Chat Titler** · Label No. 1 is on ✨\n>\n> ### 💻 PC-Bot\n>\n> 💡 Not a fan? Say "rename this chat".',
-  );
-  assert.match(receipt(chat('b', 'set', '📒 English Coach', '--chat-lang', 'zh-CN')), /第 2 张标签已贴好[^]*### 📒 English Coach[^]*就叫/);
-  assert.match(receipt(chat('a', 'set', '💻 PC-Drivers', '--requested', '--from', '💻 PC-Bot', '--chat-lang', 'zh')), /标签已换新[^]*换回原来的名字/);
-  assert.match(receipt(chat('a', 'undo', '--from', '💻 PC-Drivers', '--chat-lang', 'zh')), /旧标签已贴回[^]*### 💻 PC-Bot/);
-  assert.match(receipt(run(script, ['set', '🎮 Game Assistant'], { extra: { CLAUDE_CODE_SESSION_ID: 'c' } }).stdout), /next message/);
-  assert.equal(receipt(chat('d', 'set', '🎮 Game Assistant')), undefined); // TAKEN
-  assert.match(receipt(chat('d', 'set', '🎮 Game Guide')), /No\. 4 /);
-  run(script, ['lang', 'en']);
-  assert.match(receipt(chat('e', 'set', '🍌 Gemini-Banana')), /No\. 5 /);
+  const [title, blank, line, footer] = receipt(chat('a', 'set', '💻 PC-Bot', '--from', 'Fix PC'));
+  assert.deepEqual([title, blank], ['💻 PC-Bot', '']);
+  assert.match(line, /^(- )+-$/);
+  assert.match(footer, /^Chat Titler +No\. 001$/);
+  assert.equal(line.length, footer.length);
+
+  assert.equal(receipt(chat('a', 'undo', '--from', '💻 PC-Bot'))[0], 'Fix PC');
+  run(script, ['lang', 'en']); // must not reset the count
+  assert.match(receipt(run(script, ['set', '💼 求职面试'], { extra: { CLAUDE_CODE_SESSION_ID: 'c' } }).stdout)[3], /No\. 003$/);
+  assert.equal(receipt(chat('d', 'set', '💼 求职面试')), undefined); // TAKEN
+  assert.match(chat('d', 'set', '🎮 Game Guide', '--nope'), /^INVALID .*--nope/);
+});
+
+test('a hint appears when the user asks for a title, in any wording', () => {
+  const { hook } = sandbox();
+  const desktop = { CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' };
+  const hinted = (prompt, extra) =>
+    /chat-titler skill covers/.test(hook('claude', { session_id: 'a', hook_event_name: 'UserPromptSubmit', prompt }, extra));
+  for (const prompt of ['给本对话改个名字', '跑题了，重新改个名字', '换回原来的名字', '换个名字', '这个对话就叫 PC-Bot', '标题太长了', 'Rename this chat', 'give this conversation a better title', 'call this chat PC-Bot'])
+    for (const extra of [{}, desktop]) assert.ok(hinted(prompt, extra), prompt);
+  for (const prompt of ['你好', '帮我看看我这电脑有没有D盘', 'Fix the login bug', '把 photos 文件夹里所有照片按拍摄日期重新命名，格式是年月日加序号'])
+    assert.ok(!hinted(prompt, desktop), prompt);
 });
 
 test('Claude desktop and Codex are told to use their own tool', () => {
