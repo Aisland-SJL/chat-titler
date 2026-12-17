@@ -13,14 +13,14 @@ Name the chat after what it is really about, so the user can find it in a crowde
 
 ## Two rules that come first
 
-1. **Never replace a title the user wrote, unless they ask you to.** Some people rename a chat seconds after sending the first message, while you are still working. Their title wins, even if it breaks every rule below.
+1. **Never replace a title the user wrote, unless they ask you to.** Some people rename a chat seconds after sending the first message, while you are still working. Their title wins, even if it breaks every rule below. The one exception is the first naming in apps that don't show who wrote a title (see "New chat").
 2. **Name the chat once, then stay out of the way.** After that, don't bring up the title again, even if the topic changes. Come back only when the user asks.
 
 ## New chat
 
 1. **Check that the user hasn't named it.** If they have, stop here: no title and no questions.
    - Claude desktop app: look at `label` from `get_session` with `session_id: "self"`. Carry on only if it says `auto-generated title`.
-   - Codex: find this chat's title with `list_threads`, if you have it. Pass the title to the script with `--from`.
+   - Codex and Antigravity: these apps title new chats themselves and don't show who wrote a title. Carry on even if there is one, unless the user said they named the chat. In Codex, get the current title from `list_threads`, if you have it, and pass it to the script with `--from`.
    - Elsewhere the script checks for you.
 2. **Find the topic** in the user's first message.
    - **Clear:** you can say what the chat is for in a few words. Don't ask about it.
@@ -80,10 +80,9 @@ Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one appl
 | `TOOL` | Call the rename tool it names straight away. The tool may need loading first. |
 | `RENAMED` | Nothing more. |
 | `QUEUED` | Say the title appears with the user's next message. |
-| `SUGGEST` | Don't rename. Offer the title in one line, and if the user agrees, run the same command with `--requested` added. |
 | `TAKEN` | Pick a more specific title, as described above, and run it again. |
 | `INVALID` | Fix what it lists and run it again. |
-| `KEPT` | The user named the chat. Leave it, and don't mention naming. |
+| `KEPT` | The chat has a title that counts as the user's. Leave it, and don't mention naming. |
 | `NOTHING` | Say there is no earlier title to go back to. |
 | `MANUAL` | Say you can't rename the chat from here, and give the title on its own line, ready to paste into `/rename` or the title field. |
 

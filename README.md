@@ -16,7 +16,7 @@
 2. If your first message makes the topic clear, the agent names the chat and gets on with the task. If not, it asks what the chat is mainly for.
 3. Then it stays out of the way. It never brings up the title again unless you ask.
 
-**Your own titles are safe.** If you name a chat yourself, even seconds after sending the first message, chat-titler leaves it alone.
+**Your own titles are safe.** If you name a chat yourself, even seconds after sending the first message, chat-titler leaves it alone. Codex and Antigravity can't show who wrote a title, so there the first naming replaces whatever is there. Later titles of yours are safe, and "bring back the old title" restores the first one.
 
 ## What you can say
 
@@ -34,8 +34,8 @@ If another chat already has the title, the agent picks a more specific one. Next
 | :- | :- | :- | :- |
 | Claude desktop app | Yes, right away | The app says who set the title | Renaming tested in the app; the new-chat hook not yet |
 | Claude Code in a terminal | Yes, when you send your next message | The hook sees titles you set, and checks again just before renaming | Tested on 2.1.347 for Windows |
-| Codex | Only while the chat has no title. Codex soon adds its own, and then you get a suggestion to accept | It can't tell your title from an automatic one, so it doesn't replace either without a yes | Not yet in the real app |
-| Antigravity | Yes, through its local service, which is not a documented interface | It treats any title that it didn't set as yours | Not yet in the real app |
+| Codex | Yes, right away | It can't tell at the first naming. After that, any title that it didn't set counts as yours | Not yet in the real app |
+| Antigravity | Yes, through its local service, which is not a documented interface | Same as Codex | Not yet in the real app |
 | Other agents that read `SKILL.md` | No, ask for it. Without a rename tool, you get a title to paste | Depends on the agent | No |
 
 ## Install

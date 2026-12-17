@@ -63,7 +63,7 @@ test('Claude Code: note on a new chat, title on the next message, once', () => {
 test('Codex and Antigravity notes use each agent\'s own shape', () => {
   const { hook, run } = sandbox();
   const codex = JSON.parse(hook('codex', { hook_event_name: 'SessionStart', source: 'startup' }));
-  assert.match(codex.hookSpecificOutput.additionalContext, /unset/);
+  assert.match(codex.hookSpecificOutput.additionalContext, /automatic one from the app.*unset/);
   const antigravity = JSON.parse(hook('antigravity', { conversationId: 'x', hookEventName: 'SessionStart' }));
   assert.match(antigravity.injectSteps[0].systemMessage.systemMessage, /chat-titler/);
   assert.match(run(script, ['set', '💻 PC-Bot']).stdout, /^MANUAL/);
@@ -145,14 +145,17 @@ test('Claude desktop and Codex are told to use their own tool', () => {
   assert.match(run(script, ['undo', '--from', '💻 PC-Bot'], { extra: desktop }).stdout, /^TOOL {2}Fix PC /);
 
   const codex = { CODEX_THREAD_ID: 'c' };
-  assert.match(run(script, ['set', '📒 English Coach', '--from', 'Practise English'], { extra: codex }).stdout, /^SUGGEST/);
-  assert.match(run(script, ['set', '📒 English Coach'], { extra: codex }).stdout, /^TOOL .*set_thread_title/);
+  const codexRun = (...args) => run(script, args, { extra: codex }).stdout;
+  assert.match(codexRun('set', '📒 English Coach', '--from', 'Practise English'), /^TOOL .*set_thread_title/);
+  assert.match(codexRun('set', '🎮 Game Assistant', '--from', 'my own name'), /^KEPT/);
+  assert.match(codexRun('set', '🎮 Game Assistant', '--from', 'my own name', '--requested'), /^TOOL/);
+  assert.match(codexRun('undo', '--from', '🎮 Game Assistant'), /^TOOL {2}my own name /);
 });
 
-test('Antigravity: renames through the local service and respects the user\'s title', async () => {
+test('Antigravity: replaces the first title, then respects the user\'s', async () => {
   const { home } = sandbox();
   process.env.CHAT_TITLER_HOME = path.join(home, 'data');
-  let title;
+  let title = 'made by the app';
   let fail = false;
   const tokens = new Set();
   const server = http.createServer(async (req, res) => {
@@ -170,6 +173,8 @@ test('Antigravity: renames through the local service and respects the user\'s ti
   try {
     assert.match(await applyTitle('💻 PC-Bot', {}, env), /^RENAMED/);
     assert.equal(title, '💻 PC-Bot');
+    assert.match(await undo({}, env), /^RENAMED/);
+    assert.equal(title, 'made by the app');
     title = 'my own name';
     assert.match(await applyTitle('🎮 Game Assistant', {}, env), /^KEPT/);
     assert.equal(title, 'my own name');

@@ -72,6 +72,11 @@ const renamed = (chat, title, before) => ({ ...chat, current: title, ours: title
 
 const isUsers = (chat, title) => Boolean(title) && title !== chat.ours;
 
+// Codex and Antigravity title new chats themselves and don't say who wrote a title.
+// So the first time, ours simply replaces whatever is there (undo brings it back).
+// From then on, any title that isn't ours counts as the user's.
+const changedSinceOurs = (chat, title) => Boolean(chat.ours) && isUsers(chat, title);
+
 // "💻 PC-Bot" and "🤖 pc bot" are the same name to someone scanning a sidebar.
 const nameOnly = (title) => title.replace(/^\p{RGI_Emoji}\s*/v, '').toLowerCase().replace(/[\s_-]+/g, '');
 
@@ -133,7 +138,7 @@ function findChat(env) {
   return { agent: 'other', key: 'other' };
 }
 
-const KEPT = (title) => `KEPT  The user named this chat "${title}". Leave it, and don't mention naming.`;
+const KEPT = (title) => `KEPT  "${title}" didn't come from chat-titler, so it counts as the user's. Leave it, and don't mention naming.`;
 
 /**
  * options.requested  the user asked for a new title, so theirs may be replaced
@@ -154,7 +159,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
     try {
       const service = antigravityService(env);
       const now = await service.title();
-      if (!requested && isUsers(chat, now)) return KEPT(now);
+      if (!requested && changedSinceOurs(chat, now)) return KEPT(now);
       await service.rename(title);
       saveChat(key, renamed(chat, title, now));
       return `RENAMED  ${title}`;
@@ -171,8 +176,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
   }
 
   if (agent === 'claude-desktop' || agent === 'codex') {
-    if (agent === 'codex' && !requested && isUsers(chat, options.from))
-      return `SUGGEST  ${title}  (Codex doesn't say who wrote "${options.from}", so don't replace it without a yes)`;
+    if (agent === 'codex' && !requested && changedSinceOurs(chat, options.from)) return KEPT(options.from);
     saveChat(key, renamed(chat, title, options.from));
     const tool = agent === 'codex' ? 'set_thread_title without threadId' : 'set_session_title with session_id "self"';
     return `TOOL  ${title}  (apply it now with ${tool})`;
@@ -204,7 +208,7 @@ export function setLanguage(value) {
 
 // ---------- hooks ----------
 
-function newChatNote() {
+function newChatNote(agent) {
   const language = getLanguage();
   const saved = {
     unset: 'not chosen yet (unset)',
@@ -214,7 +218,9 @@ function newChatNote() {
   const skill = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md');
   return [
     'The user installed the chat-titler skill so that each new chat gets a short title such as "💻 PC-Bot".',
-    'This is a new chat and the user has not named it yet. A title they write themselves always stays.',
+    agent === 'claude'
+      ? 'This is a new chat and the user has not named it yet. A title they write themselves always stays.'
+      : 'This is a new chat. If it already has a title, that is normally an automatic one from the app, which chat-titler replaces.',
     `Saved title language: ${saved}.`,
     `The chat-titler skill covers naming it when the user's first message arrives, including when to ask them first. It is at ${skill}.`,
     'It does not apply when no user is present to answer, such as scheduled runs and subagents.',
@@ -245,7 +251,7 @@ function claudePrompt(input) {
 /** Returns what the hook should print, or null to stay silent. */
 export function runHook(agent, input, env = process.env) {
   if (agent === 'antigravity') {
-    return { injectSteps: [{ systemMessage: { systemMessage: newChatNote() } }] };
+    return { injectSteps: [{ systemMessage: { systemMessage: newChatNote(agent) } }] };
   }
 
   const hookEventName = input.hook_event_name;
@@ -264,7 +270,7 @@ export function runHook(agent, input, env = process.env) {
     if (input.session_title && !desktop) return null; // the user already named it
   }
 
-  return isNew ? { hookSpecificOutput: { hookEventName, additionalContext: newChatNote() } } : null;
+  return isNew ? { hookSpecificOutput: { hookEventName, additionalContext: newChatNote(agent) } } : null;
 }
 
 // ---------- command line ----------
