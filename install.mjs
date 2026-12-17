@@ -2,12 +2,15 @@
 // Installs the chat-titler skill and its new-chat hook.
 //   node install.mjs                  every agent found on this computer
 //   node install.mjs claude codex     only these agents
+//   node install.mjs --lang zh        also save the title language: en, zh, auto or ask
 //   node install.mjs --uninstall      remove the skill and hook again
 //   node install.mjs --dry-run        show what would change
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { getLanguage, setLanguage } from './skills/chat-titler/scripts/chat-titler.mjs';
 
 const NAME = 'chat-titler';
 const home = os.homedir();
@@ -103,7 +106,34 @@ function apply(agent, { uninstall, dryRun }) {
   if (!uninstall) console.log(`  next:  ${agent.next}`);
 }
 
+async function chooseLanguage(wanted) {
+  if (wanted) return setLanguage(wanted);
+  if (getLanguage() !== 'unset') return true;
+  if (!process.stdin.isTTY) {
+    // An AI agent is running this, so let it pass the question on.
+    console.log(`
+Title language: not chosen yet. Ask the user which one they want, then run
+"node install.mjs --lang <value>" again. Otherwise the first new chat asks.
+  en    English            zh   中文
+  auto  match each chat    ask  ask in every new chat`);
+    return true;
+  }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await rl.question(`
+Title language / 标题语言
+  1  English
+  2  中文
+  3  Match each chat / 跟随对话语言
+  4  Ask every time / 每次都问
+Choose 1-4 (Enter to decide later / 回车以后再选): `);
+  rl.close();
+  const value = { 1: 'en', 2: 'zh', 3: 'auto', 4: 'ask' }[answer.trim()];
+  return value ? setLanguage(value) : true;
+}
+
 const args = process.argv.slice(2);
+const langAt = args.indexOf('--lang');
+const lang = langAt < 0 ? null : args.splice(langAt, 2)[1] || 'missing value';
 const options = { uninstall: args.includes('--uninstall'), dryRun: args.includes('--dry-run') };
 const named = args.filter((arg) => !arg.startsWith('--'));
 const unknown = [
@@ -112,7 +142,7 @@ const unknown = [
 ];
 
 if (unknown.length) {
-  console.error(`Unknown: ${unknown.join(', ')}. Agents: ${Object.keys(agents).join(', ')}. Options: --uninstall, --dry-run.`);
+  console.error(`Unknown: ${unknown.join(', ')}. Agents: ${Object.keys(agents).join(', ')}. Options: --lang, --uninstall, --dry-run.`);
   process.exit(2);
 }
 
@@ -126,4 +156,9 @@ for (const name of chosen) {
     process.exitCode = 1;
     console.error(`${agents[name].label}: skipped, could not update ${agents[name].config} (${err.message})`);
   }
+}
+
+if (!options.uninstall && !options.dryRun && !(await chooseLanguage(lang))) {
+  process.exitCode = 2;
+  console.error(`Title language "${lang}" isn't valid. Use en, zh, another language code, auto or ask.`);
 }

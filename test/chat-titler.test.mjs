@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(root, 'skills', 'chat-titler', 'scripts', 'chat-titler.mjs');
-const { checkTitle, applyTitle } = await import(`file://${script.replaceAll('\\', '/')}`);
+const { checkTitle, applyTitle, undo } = await import(`file://${script.replaceAll('\\', '/')}`);
 
 function sandbox() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-titler-'));
@@ -17,7 +17,7 @@ function sandbox() {
   const run = (file, args, { input = '', extra = {} } = {}) =>
     spawnSync(process.execPath, [file, ...args], { env: { ...env, ...extra }, input, encoding: 'utf8' });
   const hook = (agent, input, extra) => run(script, ['hook', agent], { input: JSON.stringify(input), extra }).stdout;
-  return { home, run, hook };
+  return { home, env, run, hook };
 }
 
 test('accepts the titles this project was made for', () => {
@@ -38,6 +38,7 @@ test('remembers the language', () => {
   assert.equal(lang('zh'), 'zh');
   assert.equal(lang(), 'zh');
   assert.equal(run(script, ['lang', '../x']).status, 2);
+  assert.equal(lang('auto'), 'auto');
   assert.equal(lang('unset'), 'unset');
 });
 
@@ -46,7 +47,7 @@ test('Claude Code: note on a new chat, title on the next message, once', () => {
   const session_id = 'abc-123';
   run(script, ['lang', 'en']);
   const start = { session_id, hook_event_name: 'SessionStart', source: 'startup' };
-  assert.match(JSON.parse(hook('claude', start)).hookSpecificOutput.additionalContext, /no title yet.*language: en\./);
+  assert.match(JSON.parse(hook('claude', start)).hookSpecificOutput.additionalContext, /has not named it yet.*language: en\./);
   assert.equal(hook('claude', { ...start, source: 'resume' }), '');
   assert.equal(hook('claude', { ...start, session_title: 'Mine' }), '');
   assert.equal(hook('claude', start, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), '');
@@ -73,28 +74,114 @@ test('a broken hook input stays silent and succeeds', () => {
   assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
 });
 
-test('Antigravity: calls the local service, and falls back when refused', async () => {
-  let seen;
-  let status = 200;
+// A terminal Claude Code chat: `say` sends a message and returns the title the hook
+// sets, `set` is the model running the script.
+function claudeChat(box, id) {
+  const extra = { CLAUDE_CODE_SESSION_ID: id };
+  return {
+    say(session_title) {
+      const out = box.hook('claude', { session_id: id, hook_event_name: 'UserPromptSubmit', prompt: 'x', session_title });
+      const { sessionTitle, additionalContext } = out ? JSON.parse(out).hookSpecificOutput : {};
+      return sessionTitle ?? (additionalContext ? 'NOTE' : null);
+    },
+    set: (...args) => box.run(script, ['set', ...args], { extra }).stdout.split('  ')[0].trim(),
+    undo: () => box.run(script, ['undo'], { extra }).stdout.split('  ')[0].trim(),
+  };
+}
+
+test('a title the user writes before ours arrives always wins', () => {
+  const chat = claudeChat(sandbox(), 'a');
+  assert.equal(chat.say(), null);
+  assert.equal(chat.set('💻 PC-Bot'), 'QUEUED');
+  assert.equal(chat.say('my own name'), 'NOTE'); // tells the model once, then stays quiet
+  assert.equal(chat.say('my own name'), null);
+  assert.equal(chat.set('💻 PC-Bot'), 'KEPT');
+});
+
+test('a title the user writes over ours wins too, until they ask for a new one', () => {
+  const chat = claudeChat(sandbox(), 'a');
+  chat.say();
+  chat.set('💻 PC-Bot');
+  assert.equal(chat.say(), '💻 PC-Bot');
+  assert.equal(chat.say('my own name'), null);
+  assert.equal(chat.set('🎮 Game Assistant'), 'KEPT');
+
+  assert.equal(chat.set('🎮 Game Assistant', '--requested'), 'QUEUED');
+  assert.equal(chat.say('my own name'), '🎮 Game Assistant');
+  assert.equal(chat.say('🎮 Game Assistant'), null);
+
+  assert.equal(chat.undo(), 'QUEUED');
+  assert.equal(chat.say('🎮 Game Assistant'), 'my own name');
+});
+
+test('even a requested title gives way if the user renames the chat first', () => {
+  const chat = claudeChat(sandbox(), 'a');
+  chat.say('old');
+  assert.equal(chat.set('💻 PC-Bot', '--requested'), 'QUEUED');
+  assert.notEqual(chat.say('typed it myself'), '💻 PC-Bot');
+});
+
+test('undo without an earlier title says so', () => {
+  assert.equal(claudeChat(sandbox(), 'a').undo(), 'NOTHING');
+});
+
+test('duplicate titles are caught across chats, but dictated ones are used as given', () => {
+  const box = sandbox();
+  const [first, second] = [claudeChat(box, 'a'), claudeChat(box, 'b')];
+  assert.equal(first.set('💻 PC-Bot'), 'QUEUED');
+  assert.equal(first.set('💻 PC-Bot'), 'QUEUED');
+  assert.equal(second.set('🤖 PC Bot'), 'TAKEN');
+  assert.equal(second.set('💻 PC-Drivers'), 'QUEUED');
+  assert.equal(second.set('💻 PC-Bot', '--exact'), 'QUEUED');
+  assert.equal(second.set('💻 What should I cook tonight, really?', '--exact'), 'QUEUED');
+});
+
+test('Claude desktop and Codex are told to use their own tool', () => {
+  const { run, hook } = sandbox();
+  const desktop = { CLAUDE_CODE_SESSION_ID: 'd', CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' };
+  const prompt = { session_id: 'd', hook_event_name: 'UserPromptSubmit', session_title: 'made by the app' };
+  assert.equal(hook('claude', prompt, desktop), '');
+  assert.match(run(script, ['set', '💻 PC-Bot', '--from', 'Fix PC'], { extra: desktop }).stdout, /^TOOL .*set_session_title/);
+  assert.match(run(script, ['undo', '--from', '💻 PC-Bot'], { extra: desktop }).stdout, /^TOOL {2}Fix PC /);
+
+  const codex = { CODEX_THREAD_ID: 'c' };
+  assert.match(run(script, ['set', '📒 English Coach', '--from', 'Practise English'], { extra: codex }).stdout, /^SUGGEST/);
+  assert.match(run(script, ['set', '📒 English Coach'], { extra: codex }).stdout, /^TOOL .*set_thread_title/);
+});
+
+test('Antigravity: renames through the local service and respects the user\'s title', async () => {
+  const { home } = sandbox();
+  process.env.CHAT_TITLER_HOME = path.join(home, 'data');
+  let title;
+  let fail = false;
+  const tokens = new Set();
   const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    seen = { url: req.url, token: req.headers['x-antigravity-csrf-token'], body: JSON.parse(body) };
-    res.writeHead(status).end('{}');
+    body = JSON.parse(body);
+    tokens.add(req.headers['x-antigravity-csrf-token']);
+    assert.equal(body.conversationId, 'c1');
+    if (req.url === '/product.v1.ConversationService/UpdateConversation') title = body.annotations.title;
+    else assert.equal(req.url, '/product.v1.ConversationService/GetConversation');
+    res.writeHead(fail ? 500 : 200).end(JSON.stringify({ conversation: { annotations: { title } } }));
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const env = { ANTIGRAVITY_LS_ADDRESS: `127.0.0.1:${server.address().port}`, ANTIGRAVITY_CSRF_TOKEN: 't', ANTIGRAVITY_CONVERSATION_ID: 'c1' };
   try {
-    assert.match(await applyTitle('💻 PC-Bot', env), /^RENAMED/);
-    assert.deepEqual(seen, {
-      url: '/product.v1.ConversationService/UpdateConversation',
-      token: 't',
-      body: { conversationId: 'c1', annotations: { title: '💻 PC-Bot' } },
-    });
-    status = 500;
-    assert.match(await applyTitle('💻 PC-Bot', env), /^MANUAL/);
+    assert.match(await applyTitle('💻 PC-Bot', {}, env), /^RENAMED/);
+    assert.equal(title, '💻 PC-Bot');
+    title = 'my own name';
+    assert.match(await applyTitle('🎮 Game Assistant', {}, env), /^KEPT/);
+    assert.equal(title, 'my own name');
+    assert.match(await applyTitle('🎮 Game Assistant', { requested: true }, env), /^RENAMED/);
+    assert.match(await undo({}, env), /^RENAMED/);
+    assert.equal(title, 'my own name');
+    assert.deepEqual([...tokens], ['t']);
+    fail = true;
+    assert.match(await applyTitle('💻 PC-Bot', { requested: true }, env), /^MANUAL/);
   } finally {
     server.close();
+    delete process.env.CHAT_TITLER_HOME;
   }
 });
 
@@ -136,4 +223,14 @@ test('installer leaves a broken settings file alone', () => {
   assert.equal(run(path.join(root, 'install.mjs'), ['claude']).status, 1);
   assert.equal(fs.readFileSync(settings, 'utf8'), '{ broken');
   assert.ok(!fs.existsSync(path.join(home, '.claude', 'skills')));
+});
+
+test('installer saves the language, or asks for it when none is chosen', () => {
+  const { run } = sandbox();
+  const installer = path.join(root, 'install.mjs');
+  assert.match(run(installer, ['claude']).stdout, /Ask the user which one/);
+  assert.equal(run(installer, ['claude', '--lang', 'not a language']).status, 2);
+  assert.equal(run(installer, ['claude', '--lang', 'zh']).status, 0);
+  assert.equal(run(script, ['lang']).stdout.trim(), 'zh');
+  assert.doesNotMatch(run(installer, ['claude']).stdout, /Ask the user/);
 });

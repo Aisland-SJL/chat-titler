@@ -1,4 +1,4 @@
-# chat-titler 🏷️
+# Chat Titler 🏷️
 
 <p align="center"><b>English</b> · <a href="README.zh.md">简体中文</a></p>
 
@@ -14,19 +14,29 @@
 
 1. You open a new chat, and a hook tells the agent that it has no title yet.
 2. If your first message makes the topic clear, the agent names the chat and gets on with the task. If not, it asks what the chat is mainly for.
-3. The first time, it also asks whether you want titles in English or Chinese, and remembers the answer for all your agents.
+3. Then it stays out of the way. It never brings up the title again unless you ask.
 
-You can also say "rename this chat" at any time. The agent then titles the chat after the whole conversation, not just the first message.
+**Your own titles are safe.** If you name a chat yourself, even seconds after sending the first message, chat-titler leaves it alone.
+
+## What you can say
+
+| Say | What happens |
+| :- | :- |
+| "Rename this chat" | A new title based on the whole conversation, not just the first message |
+| "Call this chat PC-Bot" | Your words are used as they are, with an emoji in front |
+| "Bring back the old title" | The title before the last change returns |
+
+If another chat already has the title, the agent picks a more specific one. Next to `💻 PC-Bot`, a chat about drivers becomes `💻 PC-Drivers`. It knows the titles that chat-titler gave on this computer in the last 90 days, in any agent.
 
 ## Supported agents
 
-| Agent | Asks in new chats | Renames the chat | Tested |
+| Agent | Names new chats | How it knows a title is yours | Tested |
 | :- | :- | :- | :- |
-| Claude desktop app | Hook | Yes, with the app's own tool | Renaming tested in the app |
-| Claude Code in a terminal | Hook | Yes, when you send your next message | Hook and renaming tested on 2.1.347 for Windows |
-| Codex | Hook | Yes, if the `set_thread_title` tool is available; otherwise it gives you a title to paste into `/rename` | Not yet in the real app |
-| Antigravity | Hook | Yes, through Antigravity's local service, which is not a documented interface | Not yet in the real app |
-| Other agents that read `SKILL.md` | No, ask it to name the chat | If the agent has a rename tool | No |
+| Claude desktop app | Yes, right away | The app says who set the title | Renaming tested in the app; the new-chat hook not yet |
+| Claude Code in a terminal | Yes, when you send your next message | The hook sees titles you set, and checks again just before renaming | Tested on 2.1.347 for Windows |
+| Codex | Only while the chat has no title. Codex soon adds its own, and then you get a suggestion to accept | It can't tell your title from an automatic one, so it doesn't replace either without a yes | Not yet in the real app |
+| Antigravity | Yes, through its local service, which is not a documented interface | It treats any title that it didn't set as yours | Not yet in the real app |
+| Other agents that read `SKILL.md` | No, ask for it. Without a rename tool, you get a title to paste | Depends on the agent | No |
 
 ## Install
 
@@ -38,12 +48,14 @@ cd chat-titler
 node install.mjs
 ```
 
-This copies the skill and adds the hook for each agent it finds. To pick agents yourself, run `node install.mjs claude codex antigravity` with the ones you want. Add `--dry-run` to see the changes first. Your other settings are kept, and each settings file is backed up before it changes.
+The installer asks for your title language, copies the skill and adds the hook for each agent it finds. To pick agents yourself, run `node install.mjs claude codex antigravity` with the ones you want. Add `--dry-run` to see the changes first. Your other settings are kept, and each settings file is backed up before it changes.
 
 - **Codex:** open `/hooks` and trust the new hook.
 - **Antigravity:** restart the app.
 
 To update, run `git pull` and `node install.mjs` again. To remove everything, run `node install.mjs --uninstall` and delete the `.chat-titler` folder in your home folder.
+
+**If you are an AI agent installing this for someone:** first ask whether they want titles in English, in Chinese, in the language of each chat, or to choose every time. Then run `node install.mjs --lang en`, with `zh`, `auto` or `ask` in place of `en` as needed.
 
 ## Change the language
 
@@ -56,16 +68,17 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 | Value | Effect |
 | :- | :- |
 | `en`, `zh` or another language code | Always use this language |
+| `auto` | Use the language you write in |
 | `ask` | Ask in every new chat |
 | `unset` | Ask once more, then remember |
 
 ## Make it yours
 
-The title style lives in section 3 of [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits are at the top of [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
+The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKILL.md), in plain English. The length limits are at the top of [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs). Run `node install.mjs` after a change, and `node --test` to check the code.
 
 ## Privacy
 
-Everything stays on your computer. The script stores only your language choice and any title waiting to be applied, and contacts nothing except Antigravity's service on your own machine.
+Everything stays on your computer. The script stores only your language choice and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
 
 ## License
 

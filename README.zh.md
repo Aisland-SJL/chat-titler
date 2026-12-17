@@ -1,4 +1,4 @@
-# chat-titler 🏷️
+# Chat Titler 🏷️
 
 <p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
 
@@ -14,19 +14,29 @@
 
 1. 你新开一个对话，钩子（hook）会告诉 Agent：这个对话还没有标题。
 2. 第一句话已经说清主题，Agent 就直接起名并开始干活；没说清，它会先问你这个对话主要想解决什么。
-3. 第一次使用时，它还会问标题用英文还是中文，然后记住，你的所有 Agent 通用。
+3. 起完名就不再出现。除非你开口，它不会再提标题的事。
 
-你也可以随时说「给这个对话改个名」。这时它会按整段对话的内容起名，而不只看第一句。
+**你自己起的名字不会被动。** 哪怕你刚发出第一句话就顺手改了名，chat-titler 也不会覆盖。
+
+## 你可以这样说
+
+| 你说 | 结果 |
+| :- | :- |
+| 「给这个对话改个名」 | 按整段对话的内容重新起名，不只看第一句 |
+| 「这个对话就叫 PC-Bot」 | 照用你的原话，只在前面加个 emoji |
+| 「换回原来的名字」 | 恢复上一次改名之前的标题 |
+
+如果别的对话已经用了同一个标题，它会换个更具体的。比如已有 `💻 PC-Bot`，聊驱动的新对话就叫 `💻 PC-Drivers`。它能认出 chat-titler 最近 90 天在这台电脑上起过的标题，不分哪个 Agent。
 
 ## 支持哪些 Agent
 
-| Agent | 新对话主动询问 | 改名 | 测试情况 |
+| Agent | 给新对话起名 | 怎么认出是你起的名字 | 测试情况 |
 | :- | :- | :- | :- |
-| Claude 桌面应用 | 钩子 | 可以，用应用自带的工具 | 改名已在应用里实测 |
-| 终端里的 Claude Code | 钩子 | 可以，在你发下一条消息时生效 | 钩子和改名已在 Windows 版 2.1.347 实测 |
-| Codex | 钩子 | 有 `set_thread_title` 工具时可以；没有时给出标题，由你粘贴到 `/rename` | 还没在真实应用里测 |
-| Antigravity | 钩子 | 可以，通过它的本地服务，但这不是官方文档公开的接口 | 还没在真实应用里测 |
-| 其他能读 `SKILL.md` 的 Agent | 不会，需要你开口让它起名 | 取决于它有没有改名工具 | 没测 |
+| Claude 桌面应用 | 可以，立即生效 | 应用会注明标题是谁起的 | 改名已在应用里实测，新对话钩子还没测 |
+| 终端里的 Claude Code | 可以，在你发下一条消息时生效 | 钩子能看到你起的标题，改名前会再核对一次 | 已在 Windows 版 2.1.347 实测 |
+| Codex | 只在对话还没有标题时。Codex 很快会自动起一个，之后就改为给你建议，你同意才换 | 分不清是你起的还是自动起的，所以你不点头就都不动 | 还没在真实应用里测 |
+| Antigravity | 可以，通过它的本地服务，但这不是官方文档公开的接口 | 凡不是它自己起的标题，都当作你起的 | 还没在真实应用里测 |
+| 其他能读 `SKILL.md` 的 Agent | 不会，需要你开口。没有改名工具时，给你标题自己粘贴 | 取决于那个 Agent | 没测 |
 
 ## 安装
 
@@ -38,12 +48,14 @@ cd chat-titler
 node install.mjs
 ```
 
-它会找到电脑上已有的 Agent，给每个复制 skill 并加上钩子。想自己指定，就运行 `node install.mjs claude codex antigravity`，只写你要的。加上 `--dry-run` 可以先看会改什么。你原有的设置会保留，每个设置文件改动前都会备份。
+安装程序会先问你标题用什么语言，再找到电脑上已有的 Agent，给每个复制 skill 并加上钩子。想自己指定，就运行 `node install.mjs claude codex antigravity`，只写你要的。加上 `--dry-run` 可以先看会改什么。你原有的设置会保留，每个设置文件改动前都会备份。
 
 - **Codex：** 打开 `/hooks`，信任新加的钩子。
 - **Antigravity：** 重启应用。
 
 更新时，先 `git pull`，再运行一次 `node install.mjs`。要完全删除，运行 `node install.mjs --uninstall`，再删掉用户文件夹里的 `.chat-titler`。
+
+**如果你是正在帮用户安装的 AI Agent：** 先问用户标题要用英文、中文、跟随每个对话的语言，还是每次都选。然后运行 `node install.mjs --lang en`，按用户的选择把 `en` 换成 `zh`、`auto` 或 `ask`。
 
 ## 改标题语言
 
@@ -56,16 +68,17 @@ node skills/chat-titler/scripts/chat-titler.mjs lang zh
 | 值 | 效果 |
 | :- | :- |
 | `en`、`zh` 或其他语言代码 | 一直用这种语言 |
+| `auto` | 跟随你在对话里用的语言 |
 | `ask` | 每个新对话都问 |
 | `unset` | 再问一次，然后记住 |
 
 ## 改成你喜欢的风格
 
-标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的第 3 节，是普通英文，直接改就行。长度上限在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 开头。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
+标题风格写在 [SKILL.md](skills/chat-titler/SKILL.md) 的「Write the title」一节，是普通英文，直接改就行。长度上限在 [chat-titler.mjs](skills/chat-titler/scripts/chat-titler.mjs) 开头。改完运行 `node install.mjs` 生效，运行 `node --test` 检查代码。
 
 ## 隐私
 
-所有内容都留在你的电脑上。脚本只保存你选的语言和等待生效的标题；除了你本机上的 Antigravity 服务，不连接任何地方。
+所有内容都留在你的电脑上。脚本只在 `.chat-titler` 文件夹里保存你选的语言和近期对话的标题；除了你本机上的 Antigravity 服务，不连接任何地方。
 
 ## 许可证
 
