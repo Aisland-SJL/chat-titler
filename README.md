@@ -17,8 +17,10 @@
 3. Its reply ends with a small receipt, so you can see the new title at once:
 
    ```
-   Chat named
+   Chat named:
+
    💻 𝗣𝗖-𝗕𝗼𝘁
+
    ------------------------------------
                          🏷️ Chat Titler
    ```

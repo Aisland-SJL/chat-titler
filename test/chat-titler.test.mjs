@@ -139,13 +139,15 @@ test('duplicate titles are caught across chats, but dictated ones are used as gi
 test('the receipt says what happened and shows the title in bold', () => {
   const block = (...args) => receipt(...args).match(/\n```\n([^]*)\n```$/)[1].split('\n');
   assert.deepEqual(block('💻 PC-Bot 2', 'named', 'en-US'), [
-    'Chat named',
+    'Chat named:',
+    '',
     '💻 𝗣𝗖-𝗕𝗼𝘁 𝟮',
+    '',
     '-'.repeat(36),
     ' '.repeat(22) + '🏷️ Chat Titler',
   ]);
-  assert.deepEqual(block('💼 求职 Az az', 'renamed', 'zh-CN').slice(0, 2), ['对话已改名', '💼 求职 𝗔𝘇 𝗮𝘇']);
-  assert.equal(block('💼 求职', 'undone', 'fr')[0], 'Title restored');
+  assert.deepEqual(block('💼 求职 Az az', 'renamed', 'zh-CN').slice(0, 3), ['对话已改名：', '', '💼 求职 𝗔𝘇 𝗮𝘇']);
+  assert.equal(block('💼 求职', 'undone', 'fr')[0], 'Title restored:');
 
   const { run } = sandbox();
   const chat = (id, entrypoint, ...args) =>
@@ -156,7 +158,7 @@ test('the receipt says what happened and shows the title in bold', () => {
   assert.match(first, /Chat named|对话已命名/);
   assert.match(chat('a', desktop, 'set', '💻 PC-Drivers', '--requested'), /Chat renamed|对话已改名/);
   assert.match(chat('a', desktop, 'undo'), /Title restored|已换回原名/);
-  assert.match(chat('c', 'cli', 'set', '💼 求职面试'), /next message\n|发下一条消息后生效/);
+  assert.match(chat('c', 'cli', 'set', '💼 求职面试'), /next message:|发下一条消息后生效：/);
   assert.doesNotMatch(chat('d', desktop, 'set', '💼 求职面试'), /RECEIPT/); // TAKEN
   assert.match(chat('d', desktop, 'set', '🎮 Game Guide', '--nope'), /^INVALID .*--nope/);
 });

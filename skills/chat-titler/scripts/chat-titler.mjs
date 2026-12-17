@@ -102,8 +102,8 @@ function findTaken(title, ownKey) {
 // What happened, the new title in bold, then the skill's name at the bottom right.
 
 const RECEIPT = {
-  en: { named: 'Chat named', renamed: 'Chat renamed', undone: 'Title restored', queued: 'New title, from your next message' },
-  zh: { named: '对话已命名', renamed: '对话已改名', undone: '已换回原名', queued: '新标题，发下一条消息后生效' },
+  en: { named: 'Chat named:', renamed: 'Chat renamed:', undone: 'Title restored:', queued: 'New title, from your next message:' },
+  zh: { named: '对话已命名：', renamed: '对话已改名：', undone: '已换回原名：', queued: '新标题，发下一条消息后生效：' },
 };
 const RECEIPT_WIDTH = 36;
 const BRAND = '🏷️ Chat Titler';
@@ -124,7 +124,9 @@ export function receipt(title, kind, locale = Intl.DateTimeFormat().resolvedOpti
     'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title:',
     '```',
     text[kind],
+    '',
     bold(title),
+    '',
     '-'.repeat(RECEIPT_WIDTH),
     ' '.repeat(RECEIPT_WIDTH - BRAND_WIDTH) + BRAND,
     '```',
