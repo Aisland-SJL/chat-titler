@@ -99,18 +99,15 @@ function findTaken(title, ownKey) {
 
 // ---------- the receipt ----------
 // Shown to the user after a title is applied, so they can see that chat-titler did it.
-// The title has to be what the eye lands on, so it gets the space and the weight, and
-// the line under it stays small. Nothing is aligned on the right: emoji and Chinese
-// characters differ in width from font to font.
-
-const LINE = '─'.repeat(32);
+// What happened, the new title in bold, then the skill's name at the bottom right.
 
 const RECEIPT = {
-  named: ['label added', '标签已贴好'],
-  renamed: ['label updated', '标签已换新'],
-  undone: ['old label restored', '标签已换回'],
-  queued: ['label appears with your next message', '你发下一条消息时，标签会换上'],
+  en: { named: 'Chat named', renamed: 'Chat renamed', undone: 'Title restored', queued: 'New title, from your next message' },
+  zh: { named: '对话已命名', renamed: '对话已改名', undone: '已换回原名', queued: '新标题，发下一条消息后生效' },
 };
+const RECEIPT_WIDTH = 36;
+const BRAND = '🏷️ Chat Titler';
+const BRAND_WIDTH = 14; // the emoji takes two columns
 
 // Code blocks can't hold Markdown bold, so use Unicode's own bold letters and digits.
 const bold = (text) =>
@@ -119,17 +116,17 @@ const bold = (text) =>
     return String.fromCodePoint(start + ch.charCodeAt(0) - first.charCodeAt(0));
   });
 
-function receipt(title, kind) {
-  const [en, zh] = RECEIPT[kind];
+/** The words follow the computer's language, whatever language the title is in. */
+export function receipt(title, kind, locale = Intl.DateTimeFormat().resolvedOptions().locale) {
+  const text = locale.startsWith('zh') ? RECEIPT.zh : RECEIPT.en;
   return [
     '',
-    'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title.',
-    `Only the last line changes with the user's language. In Chinese it is: 🏷 Chat Titler：${zh}`,
+    'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title:',
     '```',
+    text[kind],
     bold(title),
-    '',
-    LINE,
-    `🏷 Chat Titler: ${en}`,
+    '-'.repeat(RECEIPT_WIDTH),
+    ' '.repeat(RECEIPT_WIDTH - BRAND_WIDTH) + BRAND,
     '```',
   ].join('\n');
 }

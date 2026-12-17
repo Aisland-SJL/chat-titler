@@ -17,10 +17,10 @@
 3. Its reply ends with a small receipt, so you can see the new title at once:
 
    ```
+   Chat named
    💻 𝗣𝗖-𝗕𝗼𝘁
-
-   ────────────────────────────────
-   🏷 Chat Titler: label added
+   ------------------------------------
+                         🏷️ Chat Titler
    ```
 
 4. Then it stays out of the way. It never brings up the title again unless you ask.

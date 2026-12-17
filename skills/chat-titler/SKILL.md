@@ -96,13 +96,13 @@ Write everything you tell the user in the language of the chat, whatever languag
 The receipt is how the user sees that chat-titler did this. The script prints it under `RECEIPT`, ready to copy:
 
 ```
+Chat named
 💻 𝗣𝗖-𝗕𝗼𝘁
-
-────────────────────────────────
-🏷 Chat Titler: label added
+------------------------------------
+                      🏷️ Chat Titler
 ```
 
-- Copy it exactly, as a code block, including the bold letters. Only the words on the last line follow the user's language; the script gives the Chinese ones. Don't decorate it or add anything.
+- Copy it exactly, as a code block, including the bold letters and the spaces before 🏷️. The script already picked the language of the first line from the user's computer, so don't translate it. Don't decorate it or add anything.
 - The bold letters are for the receipt only. The chat's real title uses normal ones.
 - Put it at the end of your final reply for this turn, after the answer to the user's task. If that reply ends with a question, put the receipt just above the question.
 - It says everything. Don't also announce the title, explain the choice, or tell the user how to change it or bring the old one back. When renaming was all they asked for, the receipt is the whole reply.

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(root, 'skills', 'chat-titler', 'scripts', 'chat-titler.mjs');
-const { checkTitle, applyTitle, undo } = await import(`file://${script.replaceAll('\\', '/')}`);
+const { checkTitle, applyTitle, undo, receipt } = await import(`file://${script.replaceAll('\\', '/')}`);
 
 function sandbox() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'chat-titler-'));
@@ -136,22 +136,29 @@ test('duplicate titles are caught across chats, but dictated ones are used as gi
   assert.equal(second.set('💻 What should I cook tonight, really?', '--exact'), 'QUEUED');
 });
 
-test('the receipt shows the title in bold and says what happened', () => {
+test('the receipt says what happened and shows the title in bold', () => {
+  const block = (...args) => receipt(...args).match(/\n```\n([^]*)\n```$/)[1].split('\n');
+  assert.deepEqual(block('💻 PC-Bot 2', 'named', 'en-US'), [
+    'Chat named',
+    '💻 𝗣𝗖-𝗕𝗼𝘁 𝟮',
+    '-'.repeat(36),
+    ' '.repeat(22) + '🏷️ Chat Titler',
+  ]);
+  assert.deepEqual(block('💼 求职 Az az', 'renamed', 'zh-CN').slice(0, 2), ['对话已改名', '💼 求职 𝗔𝘇 𝗮𝘇']);
+  assert.equal(block('💼 求职', 'undone', 'fr')[0], 'Title restored');
+
   const { run } = sandbox();
-  const chat = (id, ...args) =>
-    run(script, args, { extra: { CLAUDE_CODE_SESSION_ID: id, CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } }).stdout;
-  const receipt = (out) => out.match(/\n```\n([^]*)\n```\n$/)?.[1];
-
-  const first = chat('a', 'set', '💻 PC-Bot 2', '--from', 'Fix PC');
-  assert.match(first, /^TOOL {2}💻 PC-Bot 2 /); // the rename tool gets normal letters
-  assert.match(first, /In Chinese it is: 🏷 Chat Titler：标签已贴好\n/);
-  assert.equal(receipt(first), `💻 𝗣𝗖-𝗕𝗼𝘁 𝟮\n\n${'─'.repeat(32)}\n🏷 Chat Titler: label added`);
-
-  assert.match(chat('a', 'set', '🟢 Az az', '--requested'), /标签已换新[^]*🟢 𝗔𝘇 𝗮𝘇[^]*label updated/);
-  assert.match(chat('a', 'undo'), /标签已换回[^]*𝗙𝗶𝘅 𝗣𝗖[^]*old label restored/);
-  assert.match(run(script, ['set', '💼 求职面试'], { extra: { CLAUDE_CODE_SESSION_ID: 'c' } }).stdout, /💼 求职面试\n[^]*next message/);
-  assert.equal(receipt(chat('d', 'set', '💼 求职面试')), undefined); // TAKEN
-  assert.match(chat('d', 'set', '🎮 Game Guide', '--nope'), /^INVALID .*--nope/);
+  const chat = (id, entrypoint, ...args) =>
+    run(script, args, { extra: { CLAUDE_CODE_SESSION_ID: id, CLAUDE_CODE_ENTRYPOINT: entrypoint } }).stdout;
+  const desktop = 'claude-desktop';
+  const first = chat('a', desktop, 'set', '💻 PC-Bot', '--from', 'Fix PC');
+  assert.match(first, /^TOOL {2}💻 PC-Bot /); // the rename tool gets normal letters
+  assert.match(first, /Chat named|对话已命名/);
+  assert.match(chat('a', desktop, 'set', '💻 PC-Drivers', '--requested'), /Chat renamed|对话已改名/);
+  assert.match(chat('a', desktop, 'undo'), /Title restored|已换回原名/);
+  assert.match(chat('c', 'cli', 'set', '💼 求职面试'), /next message\n|发下一条消息后生效/);
+  assert.doesNotMatch(chat('d', desktop, 'set', '💼 求职面试'), /RECEIPT/); // TAKEN
+  assert.match(chat('d', desktop, 'set', '🎮 Game Guide', '--nope'), /^INVALID .*--nope/);
 });
 
 test('a hint appears when the user asks for a title, in any wording', () => {
