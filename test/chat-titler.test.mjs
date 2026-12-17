@@ -136,21 +136,20 @@ test('duplicate titles are caught across chats, but dictated ones are used as gi
   assert.equal(second.set('💻 What should I cook tonight, really?', '--exact'), 'QUEUED');
 });
 
-test('the receipt puts the title first, lines up and counts', () => {
+test('the receipt shows the title in bold and says what happened', () => {
   const { run } = sandbox();
   const chat = (id, ...args) =>
     run(script, args, { extra: { CLAUDE_CODE_SESSION_ID: id, CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' } }).stdout;
-  const receipt = (out) => out.match(/\nRECEIPT .*\n```\n([^]*)\n```\n$/)?.[1].split('\n');
+  const receipt = (out) => out.match(/\n```\n([^]*)\n```\n$/)?.[1];
 
-  const [title, blank, line, footer] = receipt(chat('a', 'set', '💻 PC-Bot', '--from', 'Fix PC'));
-  assert.deepEqual([title, blank], ['💻 PC-Bot', '']);
-  assert.match(line, /^(- )+-$/);
-  assert.match(footer, /^Chat Titler +No\. 001$/);
-  assert.equal(line.length, footer.length);
+  const first = chat('a', 'set', '💻 PC-Bot 2', '--from', 'Fix PC');
+  assert.match(first, /^TOOL {2}💻 PC-Bot 2 /); // the rename tool gets normal letters
+  assert.match(first, /In Chinese it is: 🏷 Chat Titler：标签已贴好\n/);
+  assert.equal(receipt(first), `💻 𝗣𝗖-𝗕𝗼𝘁 𝟮\n\n${'─'.repeat(32)}\n🏷 Chat Titler: label added`);
 
-  assert.equal(receipt(chat('a', 'undo', '--from', '💻 PC-Bot'))[0], 'Fix PC');
-  run(script, ['lang', 'en']); // must not reset the count
-  assert.match(receipt(run(script, ['set', '💼 求职面试'], { extra: { CLAUDE_CODE_SESSION_ID: 'c' } }).stdout)[3], /No\. 003$/);
+  assert.match(chat('a', 'set', '🟢 Az az', '--requested'), /标签已换新[^]*🟢 𝗔𝘇 𝗮𝘇[^]*label updated/);
+  assert.match(chat('a', 'undo'), /标签已换回[^]*𝗙𝗶𝘅 𝗣𝗖[^]*old label restored/);
+  assert.match(run(script, ['set', '💼 求职面试'], { extra: { CLAUDE_CODE_SESSION_ID: 'c' } }).stdout, /💼 求职面试\n[^]*next message/);
   assert.equal(receipt(chat('d', 'set', '💼 求职面试')), undefined); // TAKEN
   assert.match(chat('d', 'set', '🎮 Game Guide', '--nope'), /^INVALID .*--nope/);
 });

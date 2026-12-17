@@ -99,27 +99,37 @@ function findTaken(title, ownKey) {
 
 // ---------- the receipt ----------
 // Shown to the user after a title is applied, so they can see that chat-titler did it.
-// The title comes first and has the only emoji, so it is what the eye lands on. The
-// other lines are plain ASCII: those line up in any monospace font, while emoji and
-// Chinese characters may not, so there is no right-hand border.
+// The title has to be what the eye lands on, so it gets the space and the weight, and
+// the line under it stays small. Nothing is aligned on the right: emoji and Chinese
+// characters differ in width from font to font.
 
-const RECEIPT_WIDTH = 33; // odd, so the dashed line ends on a dash
+const LINE = '─'.repeat(32);
 
-function receipt(title) {
-  const config = readJson(configFile()) || {};
-  config.labels = (config.labels || 0) + 1;
-  writeJson(configFile(), config);
+const RECEIPT = {
+  named: ['label added', '标签已贴好'],
+  renamed: ['label updated', '标签已换新'],
+  undone: ['old label restored', '标签已换回'],
+  queued: ['label appears with your next message', '你发下一条消息时，标签会换上'],
+};
 
-  const brand = 'Chat Titler';
-  const number = `No. ${String(config.labels).padStart(3, '0')}`;
+// Code blocks can't hold Markdown bold, so use Unicode's own bold letters and digits.
+const bold = (text) =>
+  text.replace(/[A-Za-z0-9]/g, (ch) => {
+    const [first, start] = ch < 'A' ? ['0', 0x1d7ec] : ch < 'a' ? ['A', 0x1d5d4] : ['a', 0x1d5ee];
+    return String.fromCodePoint(start + ch.charCodeAt(0) - first.charCodeAt(0));
+  });
+
+function receipt(title, kind) {
+  const [en, zh] = RECEIPT[kind];
   return [
     '',
-    'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title:',
+    'RECEIPT  Once the title is applied, end your reply with this block, exactly as it is, instead of a sentence about the title.',
+    `Only the last line changes with the user's language. In Chinese it is: 🏷 Chat Titler：${zh}`,
     '```',
-    title,
+    bold(title),
     '',
-    '- '.repeat(RECEIPT_WIDTH / 2) + '-',
-    brand + number.padStart(RECEIPT_WIDTH - brand.length),
+    LINE,
+    `🏷 Chat Titler: ${en}`,
     '```',
   ].join('\n');
 }
@@ -176,6 +186,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
   const requested = options.requested || options.exact;
   const { agent, key } = findChat(env);
   const chat = loadChat(key);
+  const kind = options.undone ? 'undone' : chat.ours ? 'renamed' : 'named';
 
   if (!options.exact) {
     const taken = findTaken(title, key);
@@ -189,7 +200,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
       if (!requested && changedSinceOurs(chat, now)) return KEPT(now);
       await service.rename(title);
       saveChat(key, renamed(chat, title, now));
-      return `RENAMED  ${title}\n${receipt(title)}`;
+      return `RENAMED  ${title}\n${receipt(title, kind)}`;
     } catch (err) {
       return `MANUAL  ${title}  (Antigravity refused the rename: ${err.message})`;
     }
@@ -199,14 +210,14 @@ export async function applyTitle(title, options = {}, env = process.env) {
     // Claude Code lets only a hook set the title, so leave it for the next one.
     if (!requested && isUsers(chat, chat.current)) return KEPT(chat.current);
     saveChat(key, { ...chat, pending: { title, requested: Boolean(requested), before: chat.current ?? null } });
-    return `QUEUED  ${title}  (appears with the user's next message, unless they name the chat first)\n${receipt(title)}`;
+    return `QUEUED  ${title}  (appears with the user's next message, unless they name the chat first)\n${receipt(title, 'queued')}`;
   }
 
   if (agent === 'claude-desktop' || agent === 'codex') {
     if (agent === 'codex' && !requested && changedSinceOurs(chat, options.from)) return KEPT(options.from);
     saveChat(key, renamed(chat, title, options.from));
     const tool = agent === 'codex' ? 'set_thread_title without threadId' : 'set_session_title with session_id "self"';
-    return `TOOL  ${title}  (apply it now with ${tool})\n${receipt(title)}`;
+    return `TOOL  ${title}  (apply it now with ${tool})\n${receipt(title, kind)}`;
   }
 
   return `MANUAL  ${title}`;
@@ -215,7 +226,7 @@ export async function applyTitle(title, options = {}, env = process.env) {
 export async function undo(options = {}, env = process.env) {
   const { previous } = loadChat(findChat(env).key);
   if (!previous) return 'NOTHING  No earlier title is saved for this chat.';
-  return applyTitle(previous, { ...options, exact: true }, env);
+  return applyTitle(previous, { ...options, exact: true, undone: true }, env);
 }
 
 // ---------- language preference ----------

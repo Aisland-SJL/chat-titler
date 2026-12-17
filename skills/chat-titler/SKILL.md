@@ -80,8 +80,7 @@ Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one appl
 | It prints | Do this |
 | :- | :- |
 | `TOOL` | Call the rename tool it names straight away. The tool may need loading first. When it has worked, show the receipt. If it fails, do what `MANUAL` says. |
-| `RENAMED` | Show the receipt. |
-| `QUEUED` | Show the receipt, and say in one line above it that the title appears with the user's next message. |
+| `RENAMED` or `QUEUED` | Show the receipt. |
 | `TAKEN` | Pick a more specific title, as described above, and run it again. Mention the other chat just above the receipt. |
 | `INVALID` | Fix what it lists and run it again. |
 | `KEPT` | The chat has a title that counts as the user's. Leave it, and don't mention naming. |
@@ -97,13 +96,14 @@ Write everything you tell the user in the language of the chat, whatever languag
 The receipt is how the user sees that chat-titler did this. The script prints it under `RECEIPT`, ready to copy:
 
 ```
-💻 PC-Bot
+💻 𝗣𝗖-𝗕𝗼𝘁
 
-- - - - - - - - - - - - - - - - -
-Chat Titler               No. 007
+────────────────────────────────
+🏷 Chat Titler: label added
 ```
 
-- Copy it exactly, as a code block. Don't translate it, decorate it or add anything inside.
+- Copy it exactly, as a code block, including the bold letters. Only the words on the last line follow the user's language; the script gives the Chinese ones. Don't decorate it or add anything.
+- The bold letters are for the receipt only. The chat's real title uses normal ones.
 - Put it at the end of your final reply for this turn, after the answer to the user's task. If that reply ends with a question, put the receipt just above the question.
 - It says everything. Don't also announce the title, explain the choice, or tell the user how to change it or bring the old one back. When renaming was all they asked for, the receipt is the whole reply.
-- Never show it if the rename failed. If you renamed the chat without the script, write it yourself without the number.
+- Never show it if the rename failed. If you renamed the chat without the script, write it yourself in the same layout.

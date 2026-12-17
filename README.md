@@ -17,10 +17,10 @@
 3. Its reply ends with a small receipt, so you can see the new title at once:
 
    ```
-   💻 PC-Bot
+   💻 𝗣𝗖-𝗕𝗼𝘁
 
-   - - - - - - - - - - - - - - - - -
-   Chat Titler               No. 007
+   ────────────────────────────────
+   🏷 Chat Titler: label added
    ```
 
 4. Then it stays out of the way. It never brings up the title again unless you ask.
@@ -88,7 +88,7 @@ The title style is under "Write the title" in [SKILL.md](skills/chat-titler/SKIL
 
 ## Privacy
 
-Everything stays on your computer. The script stores only your language choice, how many titles it has given and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
+Everything stays on your computer. The script stores only your language choice and the titles of recent chats, in the `.chat-titler` folder, and contacts nothing except Antigravity's service on your own machine.
 
 ## License
 
