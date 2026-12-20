@@ -21,7 +21,7 @@ Do the naming silently. About the title, the user should see only the receipt an
 ## New chat
 
 1. **Check that the user hasn't named it.** If they have, stop here: no title and no questions.
-   - Claude desktop app: look at `label` from `get_session` with `session_id: "self"`. Carry on only if it says `auto-generated title`.
+   - Claude desktop app: look at `label` from `get_session` with `session_id: "self"`. It says who wrote the title: `auto-generated title` is the app, and `title set by an agent` is an AI, such as the session that started this chat. Carry on in both cases. With no such note, the user wrote it.
    - Codex and Antigravity: these apps title new chats themselves and don't show who wrote a title. Carry on even if there is one, unless the user said they named the chat. In Codex, get the current title from `list_threads`, if you have it, and pass it to the script with `--from`.
    - Elsewhere the script checks for you.
 2. **Find the topic** in the user's first message.
@@ -31,7 +31,9 @@ Do the naming silently. About the title, the user should see only the receipt an
 
 Never hold up the user's task for a title. If the topic is unclear but there is something to do, do it first and ask at the end. When the topic is clear, name the chat first because it is quick, then do the task in the same turn.
 
-If nobody is there to answer (a scheduled run, a script, a subagent), don't ask anything and don't name the chat.
+If nobody is there to answer (a scheduled run, a script, or a subagent working inside another chat), don't ask anything and don't name the chat.
+
+**A chat that another session started for the user is a real chat,** even though its first message is a task from that session. The user finds it in their sidebar, so name it from that task before you start on it. Don't put questions to that session: if the topic is unclear, use the best label you can, and if no title language is saved, use the language of the task.
 
 ## When the user asks
 
@@ -75,7 +77,7 @@ Format: one emoji, one normal space, then a short phrase.
 
 ## Apply the title
 
-Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one applies. If you can see the chat's title now, add `--from "<that title>"` so it can be restored later. Leave `--from` out if that title contains quotes, backticks or `$`.
+Run `node SCRIPT set "💻 PC-Bot"`, plus `--requested` or `--exact` if one applies. If you can see the chat's title now, add `--from "<that title>"` so it can be restored later. Leave `--from` out only if that title contains double quotes, backticks or `$`.
 
 | It prints | Do this |
 | :- | :- |

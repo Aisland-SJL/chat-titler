@@ -269,11 +269,11 @@ function newChatNote(agent) {
   return [
     'The user installed the chat-titler skill so that each new chat gets a short title such as "💻 PC-Bot".',
     agent === 'claude'
-      ? 'This is a new chat and the user has not named it yet. A title they write themselves always stays.'
+      ? 'This is a new chat and the user has not named it yet. A title they write themselves always stays. If another session started this chat for the user, it still gets a title: the one it came with is from that session, not from the user.'
       : 'This is a new chat. If it already has a title, that is normally an automatic one from the app, which chat-titler replaces.',
     `Saved title language: ${saved}.`,
-    `The chat-titler skill covers naming it when the user's first message arrives, including when to ask them first. It is at ${skill}.`,
-    'It does not apply when no user is present to answer, such as scheduled runs and subagents.',
+    `The chat-titler skill covers naming it when the first message arrives, including when to ask the user first. It is at ${skill}.`,
+    'It does not apply to scheduled or scripted runs.',
   ].join(' ');
 }
 

@@ -47,7 +47,7 @@ test('Claude Code: note on a new chat, title on the next message, once', () => {
   const session_id = 'abc-123';
   run(script, ['lang', 'en']);
   const start = { session_id, hook_event_name: 'SessionStart', source: 'startup' };
-  assert.match(JSON.parse(hook('claude', start)).hookSpecificOutput.additionalContext, /has not named it yet.*language: en\./);
+  assert.match(JSON.parse(hook('claude', start)).hookSpecificOutput.additionalContext, /has not named it yet.*another session started this chat.*language: en\./);
   assert.equal(hook('claude', { ...start, source: 'resume' }), '');
   assert.equal(hook('claude', { ...start, session_title: 'Mine' }), '');
   assert.equal(hook('claude', start, { CLAUDE_CODE_ENTRYPOINT: 'sdk-cli' }), '');

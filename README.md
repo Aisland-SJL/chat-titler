@@ -25,7 +25,8 @@
                          🏷️ Chat Titler
    ```
 
-4. Then it stays out of the way. It never brings up the title again unless you ask.
+4. Chats that an agent starts for you, such as a session that hands a task to a new one, get a title the same way.
+5. Then it stays out of the way. It never brings up the title again unless you ask.
 
 **Your own titles are safe.** If you name a chat yourself, even seconds after sending the first message, chat-titler leaves it alone. Codex and Antigravity can't show who wrote a title, so there the first naming replaces whatever is there. Later titles of yours are safe, and "bring back the old title" restores the first one.
 
